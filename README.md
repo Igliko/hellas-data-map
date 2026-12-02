@@ -26,14 +26,7 @@ Open `index.html` in a browser. It is one self-contained file and also works on 
 |  |  |
 |---|---|
 | ![All of Greece](screenshots/hellas-civ-1-greece.png)<br>All of Greece | ![Roads, rail & ferries](screenshots/hellas-civ-9-roads-rail-ferries.png)<br>Roads, rail & ferries |
-| ![Thessaly & Macedonia](screenshots/hellas-civ-2-thessaly-macedonia.png)<br>Thessaly & Macedonia | ![Peloponnese](screenshots/hellas-civ-3-peloponnese.png)<br>Peloponnese |
-| ![Earthquakes since 1998](screenshots/hellas-civ-10-earthquakes.png)<br>Earthquakes since 1998 | ![Summer heat](screenshots/hellas-civ-11-summer-heat.png)<br>Summer heat |
-| ![History](screenshots/hellas-civ-12-history-peloponnese.png)<br>History | ![Blue Flag beaches](screenshots/hellas-civ-14-blue-flag-beaches.png)<br>Blue Flag beaches |
-| ![Local products](screenshots/hellas-civ-15-local-products.png)<br>Local products | ![Land cover](screenshots/hellas-civ-4-land-cover.png)<br>Land cover |
-| ![City growth](screenshots/hellas-civ-5-city-growth.png)<br>City growth | ![Cyclades](screenshots/hellas-civ-8-cyclades.png)<br>Cyclades |
-| ![City view: Patras](screenshots/hellas-civ-13-city-view-patras.png)<br>City view: Patras | ![City view: Larissa](screenshots/hellas-civ-6-city-view-larissa.png)<br>City view: Larissa |
-| ![Region view: Achaia](screenshots/hellas-civ-16-region-view-achaia.png)<br>Region view: Achaia | ![Explorer](screenshots/hellas-civ-7-explorer.png)<br>Explorer |
-| ![46 lenses](screenshots/hellas-civ-17-lenses.png)<br>46 lenses |  |
+| ![Earthquakes since 1998](screenshots/hellas-civ-10-earthquakes.png)<br>Earthquakes since 1998 | ![City view: Patras](screenshots/hellas-civ-13-city-view-patras.png)<br>City view: Patras |
 
 ## Data sources
 
