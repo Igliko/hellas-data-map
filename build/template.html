@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Hellas Civ</title>
+<meta name="description" content="Greece as a Civilization-style hex map, built from real data: elevation, satellite land cover, census, Eurostat GDP and jobs.">
+<meta property="og:title" content="Hellas Civ — Greece as a Civilization map">
+<meta property="og:description" content="1,849 hexes of real Greece: elevation, land cover, 325 municipalities, 162 cities, 20 UNESCO wonders.">
+<meta property="og:image" content="preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{--gold:#e8c56b;--gold2:#b8913a;--ink:#f3ead2;--panel:rgba(18,24,34,.94);--panel2:#1c2533;--line:#5d4a22;--muted:#a99f88}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d2235;color:var(--ink);font-family:Georgia,'Times New Roman',serif}
+canvas{display:block;touch-action:none}
+#top{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:6px 10px;background:linear-gradient(#0b1119,rgba(11,17,25,.86));border-bottom:2px solid var(--line);z-index:5;font-size:13px;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+#top::-webkit-scrollbar{display:none}
+#top b{color:var(--gold);font-size:15px;letter-spacing:.06em;margin-right:6px}
+.stat{display:inline-flex;align-items:center;gap:4px;color:#e9dfc4}
+.stat i{font-style:normal}
+.lensgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+#lensbar{position:fixed;left:8px;bottom:8px;z-index:6;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100vw - 16px)}
+.btn{background:linear-gradient(#2a3446,#18202c);border:1.5px solid var(--gold2);color:var(--ink);border-radius:18px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.btn:active{transform:translateY(1px)}
+@media(max-width:480px){.btn{padding:6px 9px;font-size:12.5px}#lensbar{gap:5px}}
+.btn.on{background:linear-gradient(#6b5420,#3d2f10);color:#fff3cf}
+#lensname{position:fixed;left:50%;top:44px;transform:translateX(-50%);z-index:4;background:rgba(10,14,20,.8);border:1px solid var(--line);border-radius:14px;padding:4px 12px;font-size:13px;color:var(--gold);pointer-events:none;text-align:center;max-width:92vw}
+#legend{position:fixed;right:8px;top:112px;z-index:4;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;min-width:150px;display:none}
+#legend .bar{height:10px;border-radius:5px;margin:6px 0 2px}
+#legend .row{display:flex;justify-content:space-between;color:var(--muted)}
+.sheet{position:fixed;z-index:8;background:var(--panel);border:2px solid var(--line);color:var(--ink);box-shadow:0 8px 30px rgba(0,0,0,.6)}
+#info{left:8px;right:8px;bottom:58px;border-radius:14px;padding:12px 14px;max-height:46vh;overflow:auto;display:none}
+@media(min-width:800px){#info{left:auto;right:12px;bottom:12px;width:360px;max-height:70vh}}
+.x{position:absolute;right:8px;top:6px;background:none;border:none;color:var(--gold);font-size:22px;cursor:pointer;line-height:1}
+h2{margin:0 0 4px;font-size:19px;color:var(--gold);font-weight:normal;letter-spacing:.03em}
+h3{margin:12px 0 6px;font-size:13px;color:var(--gold2);text-transform:uppercase;letter-spacing:.12em;font-weight:normal}
+.sub{color:var(--muted);font-size:12.5px}
+.yields{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0;font-size:15px}
+.chip{display:inline-block;background:#283245;border:1px solid #3e4b62;border-radius:10px;padding:2px 8px;margin:2px 3px 2px 0;font-size:12.5px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13.5px}.kv span:nth-child(odd){color:var(--muted)}
+#modal{inset:0;display:none;z-index:20;background:rgba(0,0,0,.55);position:fixed}
+#modalbox{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,96vw);max-height:90vh;overflow:auto;border-radius:16px;padding:16px 16px 20px;background:linear-gradient(#1b2433,#121925);border:2px solid var(--gold2)}
+.bars .b{display:flex;align-items:center;gap:8px;font-size:12.5px;margin:3px 0}.bars .b .lab{width:128px;color:var(--muted);flex:none}.bars .b .tr{flex:1;height:12px;background:#253044;border-radius:6px;position:relative;overflow:hidden}.bars .b .fl{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#b8913a,#e8c56b)}.bars .b .nat{position:absolute;top:-2px;bottom:-2px;width:2px;background:#7fd0ff}.bars .b .v{width:46px;text-align:right;flex:none}
+.district{display:flex;gap:10px;align-items:center;background:#222c3d;border:1px solid #3a475e;border-radius:10px;padding:8px 10px;margin:6px 0}.district .ic{font-size:24px}
+.adv{display:flex;gap:12px;align-items:flex-start;background:#1f2838;border:1px solid #39465c;border-radius:12px;padding:10px 12px;margin:8px 0}.adv .ic{font-size:30px;line-height:1}.adv .t{font-size:14px}.adv .t b{color:var(--gold)}
+table{border-collapse:collapse;width:100%;font-size:12px}th,td{padding:4px 6px;border-bottom:1px solid #2c374a;text-align:right;white-space:nowrap}th{position:sticky;top:0;background:#1b2433;color:var(--gold);cursor:pointer}td:first-child,th:first-child{text-align:left}tr:hover td,tr.sel td{background:#2a3548}
+.tw{max-height:40vh;overflow:auto;border:1px solid #2c374a;border-radius:8px}
+select{background:#253044;color:var(--ink);border:1px solid var(--gold2);border-radius:8px;padding:4px 6px;font:inherit;font-size:13px}
+#lenspick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.lp{background:#222c3d;border:1px solid #3a475e;border-radius:10px;padding:9px 10px;cursor:pointer;font-size:13.5px}.lp.on{border-color:var(--gold);background:#3a301a}.lp small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+#cap{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);z-index:9;background:rgba(8,12,18,.9);border:1.5px solid var(--gold2);border-radius:12px;padding:10px 16px;font-size:16px;max-width:92vw;text-align:center;display:none}
+#cap small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+a{color:#9fd3ff}
+.src li{margin:4px 0;font-size:13px}
+</style>
+</head>
+<body>
+<div id="top"><b>ΕΛΛΑΣ</b><span id="stats"></span></div>
+<div id="lensname">Terrain</div>
+<div id="legend"></div>
+<canvas id="cv"></canvas>
+<div id="lensbar">
+ <button class="btn" id="bLens">◉ Lenses</button>
+ <button class="btn" id="bAdv">🏛 Advisors</button>
+ <button class="btn" id="bExp">📊 Explorer</button>
+ <button class="btn" id="bFind">🔍</button>
+ <button class="btn" id="bTour">▶ Tour</button>
+ <button class="btn" id="bHelp">?</button>
+</div>
+<div id="info" class="sheet"></div>
+<div id="cap"></div>
+<div id="modal"><div id="modalbox" class="sheet"></div></div>
+<script>
+const DATA = __DATA__;
+(function(){
+const M=DATA.meta, S=M.S, W=Math.sqrt(3)*S, H=1.5*S;
+const KX=111.32*Math.cos(M.lat0*Math.PI/180), KY=110.57;
+const proj=(lon,lat)=>[(lon-24)*KX, -((lat-M.lat0)*KY)];
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+let DPR=Math.min(window.devicePixelRatio||1,2), VW=0, VH=0;
+const fmt=n=>n>=1e6?(n/1e6).toFixed(n>=1e7?1:2)+'M':n>=1e3?(n/1e3).toFixed(n>=1e4?0:1)+'K':Math.round(n)+'';
+const eur=m=>m>=1000?'€'+(m/1000).toFixed(1)+'B':'€'+Math.round(m)+'M';
+const pct=v=>(v*100).toFixed(1)+'%';
+// ---------- cells ----------
+const T={pl:'plains',hi:'hills',hg:'highlands',mo:'mountains',pe:'peaks'};
+const cells=[], byRC=new Map();
+for(const a of DATA.cells){
+  const r=a[0],c=a[1];
+  const cx=M.x0+c*W+(r%2?W/2:0), cy=-(M.y0+r*H);
+  const o={r,c,x:cx,y:cy,own:a[2]};
+  if(a[2]==='G'){o.elev=a[3];o.t=T[a[4]];o.nuts=a[5];o.pop=a[6];o.gdp=a[7];o.yl=a[8];o.coast=a[9];o.lc=a[10];o.mu=a[11];o.isl=a[12]||null;o.eq=a[13];o.eqmax=a[14];o.cl=a[15];o.pois=[];}
+  cells.push(o);byRC.set(r*1000+c,o);
+}
+const nb=(r,c)=>{const d=r%2?[[0,-1],[0,1],[-1,0],[-1,1],[1,0],[1,1]]:[[0,-1],[0,1],[-1,-1],[-1,0],[1,-1],[1,0]];return d.map(([dr,dc])=>[r+dr,c+dc]);};
+const land=cells.filter(c=>c.own==='G');
+// shallow water ring
+const shallow=[];const seen=new Set();
+for(const c of cells){for(const [r2,c2] of nb(c.r,c.c)){const k=r2*1000+c2;if(!byRC.has(k)&&!seen.has(k)&&r2>=0&&c2>=0&&r2<M.rows&&c2<M.cols){seen.add(k);shallow.push({r:r2,c:c2,x:M.x0+c2*W+(r2%2?W/2:0),y:-(M.y0+r2*H)});}}}
+// pois to hexes
+const hexByIdx=[];// index in original grid order isn't kept; map poi.hex via lat/lon nearest land
+function nearestLand(lon,lat){const [x,y]=proj(lon,lat);let b=null,bd=1e18;for(const c of land){const d=(c.x-x)**2+(c.y-y)**2;if(d<bd){bd=d;b=c;}}return b;}
+for(const p of DATA.pois){p.cell=nearestLand(p.lon,p.lat);p.cell.pois.push(p);}
+for(const p of DATA.xp){p.cell=nearestLand(p.lon,p.lat);p.cell.pois.push(p);DATA.pois.push(p);}
+const TL=DATA.lines.map(([k,pts])=>[k,pts.map(([lo,la])=>proj(lo,la))]);
+const QK=DATA.quakes.map(([la,lo,m,yr,d])=>{const [x,y]=proj(lo,la);return {x,y,m,yr,d};});
+const XK={site:'Archaeological site',castle:'Castle',museum:'Museum',monastery:'Monastery',cathedral:'Cathedral',hospital:'Hospital',natura:'Natura 2000 area',plant:'Power plant',polis:'Ancient city',pdo:'PDO / PGI product'};
+const XKP={site:'archaeological sites',castle:'castles',museum:'museums',monastery:'monasteries',cathedral:'cathedrals',hospital:'hospitals',natura:'Natura 2000 areas',plant:'power plants',polis:'ancient cities',pdo:'PDO/PGI products'};
+const xkl=(k,n)=>n===1?(k==='natura'||k==='pdo'?XK[k]:XK[k].toLowerCase()):XKP[k];
+const XN=k=>DATA.pois.filter(p=>p.kind===k).length;
+for(const ct of DATA.cities){ct.cell=nearestLand(ct.lon,ct.lat);(ct.cell.cities=ct.cell.cities||[]).push(ct);}
+for(const c of land)if(c.cities){c.cities.sort((a,b)=>(b.pop||0)-(a.pop||0));c.city=c.cities[0];}
+const CR=DATA.cities.filter(c=>c.pop).sort((a,b)=>b.pop-a.pop);CR.forEach((c,i)=>c.nrank=i+1);
+// fix duplicates (Piraeus/Athens) — keep both, offset label
+const R=DATA.regions, RIDS=Object.keys(R).sort();
+const N2=[...new Set(RIDS.map(k=>R[k].nuts2))];
+const N2NAME={EL30:'Attica',EL41:'North Aegean',EL42:'South Aegean',EL43:'Crete',EL51:'East Macedonia & Thrace',EL52:'Central Macedonia',EL53:'West Macedonia',EL54:'Epirus',EL61:'Thessaly',EL62:'Ionian Islands',EL63:'West Greece',EL64:'Central Greece',EL65:'Peloponnese'};
+const N2COL={EL30:'#d94f3d',EL41:'#3b8fd9',EL42:'#2fb5a8',EL43:'#e08a2c',EL51:'#8e5bd6',EL52:'#d6b23a',EL53:'#6f8a3a',EL54:'#2f9e61',EL61:'#c9567f',EL62:'#4fc3e8',EL63:'#b06b3a',EL64:'#7a9ad6',EL65:'#c99a68'};
+const NAT=DATA.nat;
+const NUN=(()=>{let a=0,b=0;for(const k in DATA.regions){a+=DATA.regions[k].unemp*DATA.regions[k].pop;b+=DATA.regions[k].pop;}return (a/b).toFixed(1);})();
+const RBF={};DATA.munis.forEach(m=>{if(m.bf)RBF[m.nuts]=(RBF[m.nuts]||0)+m.bf;}); const NATSH={};for(const k in NAT.emp)if(k!=='TOTAL')NATSH[k]=NAT.emp[k]/NAT.emp.TOTAL;
+const HEXA=3*Math.sqrt(3)/2*S*S;
+for(const k of RIDS){const r=R[k];r.n2name=N2NAME[r.nuts2];r.wonders=0;r.univ=0;r.dens=r.pop/(r.hexes*HEXA);}
+for(const p of DATA.pois){const r=R[p.cell.nuts];if(p.kind==='wonder')r.wonders++;if(p.kind==='univ')r.univ++;}
+const NAMES={A:'Agriculture',"B-E":'Industry & energy',F:'Construction','G-I':'Trade, transport & tourism',J:'Info & comms (tech)',K:'Finance',L:'Real estate',M_N:'Professional services','O-Q':'Public sector, health, education','R-U':'Arts & other services'};
+const ROLE={A:'farmers or fishers',"B-E":'factory, mine or energy workers',F:'builders','G-I':'traders, transport or hospitality workers',J:'tech & media workers',K:'bankers or insurers',L:'real-estate workers',M_N:'professionals & consultants','O-Q':'public servants, doctors or teachers','R-U':'artists & service workers'};
+// ---------- stats bar ----------
+const nW=DATA.pois.filter(p=>p.kind==='wonder').length, nU=DATA.pois.filter(p=>p.kind==='univ').length;
+document.getElementById('stats').innerHTML=[['👥',fmt(NAT.pop),'Population (Eurostat 2022)'],['💰',eur(NAT.gdp),'GDP 2022'],['🌾',land.reduce((s,c)=>s+c.yl[0],0),'Food'],['⚙️',land.reduce((s,c)=>s+c.yl[1],0),'Production'],['🔬',nU,'Universities & research centres'],['🎭',nW,'UNESCO wonders'],['🏙',DATA.cities.length,'Cities'],['🏛',DATA.munis.length,'Municipalities'],['🏝',DATA.islands.length,'Named islands'],['🏘',DATA.towns.length,'Towns & villages'],['⬢',land.length,'Land tiles (≈79 km² each)']].map(([i,v,t])=>`<span class="stat" title="${t}"><i>${i}</i>${v}</span>`).join(' &nbsp; ');
+// ---------- lenses ----------
+const ramp=(stops)=>t=>{t=Math.max(0,Math.min(1,t));const n=stops.length-1,i=Math.min(n-1,Math.floor(t*n)),f=t*n-i;const a=stops[i],b=stops[i+1];return `rgb(${a.map((v,j)=>Math.round(v+(b[j]-v)*f)).join(',')})`;};
+const RAMP=ramp([[45,25,60],[110,40,110],[200,70,80],[240,150,60],[250,230,120]]);
+const RAMPG=ramp([[20,40,30],[40,110,60],[120,180,70],[220,220,110],[255,250,200]]);
+const RAMPB=ramp([[20,30,70],[30,90,160],[60,170,200],[160,230,220],[240,255,240]]);
+const shareLens=(k,ic,ramp)=>({id:k,name:`${ic} ${NAMES[k]}`,desc:`Share of jobs in ${NAMES[k].toLowerCase()} (Eurostat 2021, NUTS3)`,val:c=>R[c.nuts].share[k],fmt:pct,ramp:ramp||RAMP});
+const LENS=[
+ {g:'Map',id:'terrain',name:'🏔 Terrain',desc:'Painted from real elevation (Copernicus DEM) and satellite land cover: forests, fields, towns'},
+ {g:'Map',id:'regions',name:'🏳 Regions',desc:'13 administrative regions (NUTS2) as civilizations'},
+ {g:'Nature',id:'landcover',name:'🌲 Land cover',desc:'Main land cover of each tile from 10 m satellite imagery (Esri / Impact Observatory, Sentinel-2)'},
+ {g:'Nature',id:'forest',name:'🌳 Forest',desc:'Share of each tile covered by trees (Sentinel-2 land cover)',val:c=>c.lc[0],fmt:pct,ramp:ramp([[235,230,200],[150,190,110],[60,130,60],[20,70,35]])},
+ {g:'Nature',id:'crops',name:'🌾 Cropland',desc:'Share of each tile that is farmland (Sentinel-2 land cover)',val:c=>c.lc[1],fmt:pct,ramp:ramp([[60,70,60],[150,150,80],[230,200,90],[255,240,160]])},
+ {g:'Map',id:'built',name:'🏘 Built-up',desc:'Share of each tile covered by buildings and roads (Sentinel-2 land cover)',val:c=>c.lc[3],fmt:pct},
+ {g:'People',id:'dens',name:'🧍 Density',desc:'People per km² of each municipality (census 2021, 325 municipalities)',val:c=>DATA.munis[c.mu].pop/Math.max(1,DATA.munis[c.mu].area),log:true,fmt:v=>Math.round(v)+'/km²'},
+ {g:'Map',id:'islands',name:'🏝 Islands',desc:DATA.islands.length+' named islands (Wikidata); each tile is coloured by the island it belongs to'},
+ {g:'Map',id:'mterr',name:'⛰ Municipality type',desc:'Official ELSTAT class of each municipality: lowland, semi-mountainous or mountainous'},
+ {g:'People',id:'pop',name:'👥 Population',desc:'People per tile — 2021 census population of each municipality, split by area',val:c=>c.pop,log:true,fmt:fmt},
+ {g:'Economy',id:'gold',name:'💰 Gold (GDP)',desc:'GDP per tile — Eurostat 2022 regional GDP spread like population',val:c=>c.gdp,log:true,fmt:eur},
+ {g:'Economy',id:'gdppc',name:'🪙 GDP per person',desc:'GDP per inhabitant by regional unit (Eurostat 2022)',val:c=>R[c.nuts].gdppc,fmt:v=>'€'+fmt(v),ramp:RAMPG},
+ shareLens('A','🌾',RAMPG),shareLens('B-E','⚙️'),shareLens('G-I','⛵',RAMPB),shareLens('J','💻'),shareLens('K','🏦'),shareLens('O-Q','🏛'),shareLens('R-U','🎭'),
+ {g:'Map',id:'elev',name:'📏 Elevation',desc:'Metres above sea level at tile centre',val:c=>Math.max(0,c.elev),fmt:v=>Math.round(v)+' m',ramp:ramp([[30,90,50],[150,170,80],[170,120,60],[130,90,80],[255,255,255]])},
+ {g:'Economy',id:'food',name:'🍞 Food yield',desc:'Civ food: terrain + coast × regional farm employment',val:c=>c.yl[0],fmt:v=>v,ramp:RAMPG},
+ {g:'Economy',id:'prod',name:'🔨 Production yield',desc:'Civ production: terrain × regional industry + mines & power plants',val:c=>c.yl[1],fmt:v=>v},
+ {g:'Climate & hazards',id:'disaster',name:'🌋 Disasters',desc:DATA.rules.disaster,pois:['disaster','natural']},
+ {g:'Infrastructure',id:'energy',name:'⚡ Energy & mines',desc:DATA.rules.energy+' '+DATA.rules.mine,pois:['energy','mine']},
+ {g:'Culture & faith',id:'science',name:'🔬 Science',desc:DATA.rules.univ,pois:['univ']},
+ {g:'Infrastructure',id:'travel',name:'✈️ Ports & airports',desc:DATA.rules.airport+' '+DATA.rules.port,pois:['airport','port']},
+ {g:'People',id:'growth',name:'📈 City growth',desc:'Population change 2011→2021 for '+DATA.cities.filter(c=>c.p11).length+' cities (census). Green grew, red shrank; size = population'},
+ {g:'People',id:'medage',name:'🎂 Median age',desc:'Median age of residents by regional unit (Eurostat 2023)',val:c=>R[c.nuts].medage,fmt:v=>v.toFixed(1)+' yrs',ramp:ramp([[40,90,140],[90,160,170],[230,210,140],[220,120,70],[150,50,50]])},
+ {g:'People',id:'o65',name:'👴 Aged 65+',desc:'Share of residents aged 65 or more by regional unit (Eurostat 2023)',val:c=>R[c.nuts].o65/100,fmt:pct,ramp:ramp([[40,90,140],[90,160,170],[230,210,140],[220,120,70],[150,50,50]])},
+ {g:'People',id:'tert',name:'🎓 University degree',desc:'Share of people aged 25–64 with a university degree, by region (Eurostat, NUTS2)',val:c=>R[c.nuts].tert/100,fmt:pct,ramp:RAMPB},
+ {g:'Economy',id:'unemp',name:'💼 Unemployment',desc:'Unemployment rate by region (Eurostat, NUTS2)',val:c=>R[c.nuts].unemp/100,fmt:pct,ramp:ramp([[40,110,70],[150,190,90],[240,210,100],[230,120,60],[170,40,40]])},
+ {g:'Economy',id:'inc',name:'🏠 Household income',desc:'Disposable household income per person by region (Eurostat, NUTS2)',val:c=>R[c.nuts].inc,fmt:v=>'€'+fmt(v),ramp:RAMPG},
+ {g:'Economy',id:'tourism',name:'🛏 Tourism',desc:'Nights spent in hotels, rooms and campsites per resident, by region (Eurostat, NUTS2)',val:c=>R[c.nuts].npr,log:true,fmt:v=>v.toFixed(1)+' nights',ramp:RAMPB},
+ {g:'Nature',id:'blueflag',name:'🏖 Blue Flag beaches',desc:'Blue Flag beaches in each municipality (2024 list, 625 beaches)',val:c=>DATA.munis[c.mu].bf||0,log:true,fmt:v=>Math.round(v)+(Math.round(v)===1?' beach':' beaches'),ramp:ramp([[50,55,60],[40,110,170],[60,180,220],[150,230,240],[255,255,255]])},
+ {g:'Nature',id:'natura',name:'🦋 Natura 2000',desc:XN('natura')+' protected Natura 2000 areas (Wikidata, one point per area)',pois:['natura']},
+ {g:'Climate & hazards',id:'temp',name:'🌡 Temperature',desc:'Average temperature 2023–24 (ERA5 via Open-Meteo), adjusted for each tile’s height',val:c=>c.cl[0],fmt:v=>v.toFixed(1)+' °C',ramp:ramp([[60,80,170],[90,170,200],[240,230,150],[240,150,60],[190,40,40]])},
+ {g:'Climate & hazards',id:'july',name:'🔥 Summer heat',desc:'Average July temperature 2023–24 (ERA5 via Open-Meteo), adjusted for height',val:c=>c.cl[3],fmt:v=>v.toFixed(1)+' °C',ramp:ramp([[60,80,170],[90,170,200],[240,230,150],[240,150,60],[190,40,40]])},
+ {g:'Climate & hazards',id:'jan',name:'❄️ Winter cold',desc:'Average January temperature 2023–24 (ERA5 via Open-Meteo), adjusted for height',val:c=>c.cl[2],fmt:v=>v.toFixed(1)+' °C',ramp:ramp([[230,240,255],[140,180,230],[80,130,200],[240,220,150],[230,150,70]])},
+ {g:'Climate & hazards',id:'rain',name:'🌧 Rainfall',desc:'Rain per year, average of 2023–24 (ERA5 via Open-Meteo)',val:c=>c.cl[1],fmt:v=>Math.round(v)+' mm',ramp:ramp([[200,170,110],[220,220,160],[130,190,170],[50,130,190],[30,50,130]])},
+ {g:'Climate & hazards',id:'quakes',name:'💥 Earthquakes',desc:DATA.quakes.length.toLocaleString()+' earthquakes of magnitude 4+ since 1998 (EMSC). Colour = how many within 25 km; circles = magnitude 5.5+',val:c=>c.eq,log:true,fmt:v=>Math.round(v)+(Math.round(v)===1?' quake':' quakes'),ramp:ramp([[40,45,60],[110,60,90],[200,70,60],[240,150,50],[255,240,140]])},
+ {g:'Culture & faith',id:'history',name:'🏺 History',desc:'Archaeological sites, castles, museums and ancient cities (Wikidata; better-known places only)',pois:['site','castle','museum','polis']},
+ {g:'Culture & faith',id:'faith',name:'☦️ Faith',desc:'Monasteries and cathedrals (Wikidata; better-known ones)',pois:['monastery','cathedral']},
+ {g:'Economy',id:'pdo',name:'🧀 Local products',desc:'Protected products (PDO/PGI) from the Ministry of Rural Development list, placed at their home area',pois:['pdo','resource']},
+ {g:'Infrastructure',id:'transport',name:'🛣 Roads, rail & ferries',desc:'Main roads, motorways, railways and ferry lines (Natural Earth 1:10m)'},
+ {g:'Infrastructure',id:'health',name:'🏥 Hospitals',desc:XN('hospital')+' hospitals (Wikidata)',pois:['hospital']},
+ {g:'Infrastructure',id:'plants',name:'🌬 Power plants',desc:XN('plant')+' power plants with their size in MW (WRI Global Power Plant Database, 2021)',pois:['plant']},
+];
+let lens=LENS[0];
+for(const L of LENS)if(L.val){const vs=land.map(L.val).filter(v=>v>0);L.min=L.log?Math.log10(Math.min(...vs)+1):Math.min(...land.map(L.val));L.max=L.log?Math.log10(Math.max(...vs)+1):Math.max(...vs);}
+const lensT=(L,c)=>{const v=L.val(c);return L.log?(Math.log10(v+1)-L.min)/(L.max-L.min):(v-L.min)/(L.max-L.min||1);};
+function setLens(L){lens=L;document.getElementById('lensname').innerHTML=`${L.name}<div style="font-size:11px;color:#a99f88">${L.desc}</div>`;
+ const lg=document.getElementById('legend');
+ if(L.val){const rf=L.ramp||RAMP;const lo=L.log?Math.pow(10,L.min)-1:L.min, hi=L.log?Math.pow(10,L.max)-1:L.max;lg.style.display='block';lg.innerHTML=`<div>${L.name}</div><div class="bar" style="background:linear-gradient(90deg,${[0,.25,.5,.75,1].map(rf).join(',')})"></div><div class="row"><span>${L.fmt(lo)}</span><span>${L.fmt(hi)}</span></div>`;}
+ else if(L.id==='landcover'){lg.style.display='block';lg.innerHTML=LCN.map((n,i)=>`<div style="margin:2px 0"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${LCC[i]}"></span> ${n}</div>`).join('');}
+ else if(L.id==='mterr'){lg.style.display='block';lg.innerHTML=Object.entries(MTC).map(([n,c])=>`<div style="margin:2px 0"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${c}"></span> ${n}</div>`).join('');}
+ else if(L.id==='regions'){lg.style.display='block';lg.innerHTML=N2.map(k=>`<div style="margin:2px 0"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${N2COL[k]}"></span> ${N2NAME[k]}</div>`).join('');}
+ else lg.style.display='none';
+ draw();}
+// ---------- camera ----------
+const cam={x:0,y:0,k:1};
+function fit(){const xs=land.map(c=>c.x),ys=land.map(c=>c.y);const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);cam.x=(x0+x1)/2;cam.y=(y0+y1)/2+10;cam.k=Math.min(VW/(x1-x0+30),(VH-110)/(y1-y0+30));}
+const w2s=(x,y)=>[(x-cam.x)*cam.k+VW/2,(y-cam.y)*cam.k+VH/2];
+const s2w=(sx,sy)=>[(sx-VW/2)/cam.k+cam.x,(sy-VH/2)/cam.k+cam.y];
+function resize(){VW=innerWidth;VH=innerHeight;cv.width=VW*DPR;cv.height=VH*DPR;cv.style.width=VW+'px';cv.style.height=VH+'px';}
+// ---------- drawing ----------
+const TCOL={plains:'#8fae4f',hills:'#9a9a55',highlands:'#7b7a4c',mountains:'#8a7b6b',peaks:'#c9c4bd'};
+const LCN=['Forest','Cropland','Shrub & grassland','Built-up','Bare rock'],LCC=['#3f7a36','#d7c35f','#a9ad62','#b7ada0','#c7bba5'];
+const MTC={lowland:'#9fc35a',"semi-mountainous":'#b89a5a',mountainous:'#7a6a5a'};
+const ISC=n=>{let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))%360;return `hsl(${h},55%,58%)`;};
+const lcDom=c=>c.lc.indexOf(Math.max(...c.lc));
+const hx2=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+function mixCol(ws){let r=0,g=0,b=0,t=0;for(const [h,w] of ws){const [R2,G2,B2]=hx2(h);r+=R2*w;g+=G2*w;b+=B2*w;t+=w;}return [r/t,g/t,b/t];}
+function shadeHex(rgb,f){const a=typeof rgb==='string'?(rgb.startsWith('#')?hx2(rgb):rgb.match(/\d+/g).map(Number)):rgb;return `rgb(${a.map(v=>Math.round(f>=0?v+(255-v)*f:v*(1+f))).join(',')})`;}
+for(const c of land){const base=mixCol([['#4f8238',c.lc[0]+.001],['#c9bd62',c.lc[1]],['#a7a860',c.lc[2]+.05],['#aaa194',c.lc[3]],['#bdb29b',c.lc[4]]]);
+ const e=Math.max(0,c.elev);const up=Math.min(1,e/2200);let col=base.map((v,i)=>v*(1-up*.45)+[150,135,115][i]*up*.45);
+ const nw=byRC.get((c.r-1)*1000+(c.r%2?c.c:c.c-1)),w=byRC.get(c.r*1000+c.c-1);let sh=0,n=0;for(const o of [nw,w])if(o&&o.own==='G'){sh+=(e-Math.max(0,o.elev));n++;}
+ const f=n?Math.max(-.28,Math.min(.22,sh/n/900)):0;c.paint=shadeHex(col.map(Math.round),f);}
+function hexPath(x,y,s){ctx.beginPath();for(let i=0;i<6;i++){const a=Math.PI/180*(60*i-30);const px=x+s*Math.cos(a),py=y+s*Math.sin(a);i?ctx.lineTo(px,py):ctx.moveTo(px,py);}ctx.closePath();}
+function rnd(c,i){const s=Math.sin(c.r*12.9898+c.c*78.233+i*37.7)*43758.5453;return s-Math.floor(s);}
+let sel=null, selRegion=null, selMuni=null, raf=0;
+const snap=document.createElement('canvas'),sctx=snap.getContext('2d');let snapCam=null,lastFull=0,moving=false,settleT=0;
+function quick(){if(!snapCam){render();return;}const f=cam.k/snapCam.k;ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#0d2e4a';ctx.fillRect(0,0,cv.width,cv.height);
+ ctx.setTransform(f,0,0,f,((VW/2)*(1-f)+(snapCam.x-cam.x)*cam.k)*DPR,((VH/2)*(1-f)+(snapCam.y-cam.y)*cam.k)*DPR);ctx.drawImage(snap,0,0);ctx.setTransform(DPR,0,0,DPR,0,0);}
+function frame(){if(moving&&performance.now()-lastFull<220)quick();else render();}
+function draw(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;frame();});}
+function settle(){moving=true;clearTimeout(settleT);settleT=setTimeout(()=>{moving=false;draw();},160);}
+function render(){
+ ctx.setTransform(DPR,0,0,DPR,0,0);
+ const g=ctx.createLinearGradient(0,0,0,VH);g.addColorStop(0,'#0f3554');g.addColorStop(1,'#0b2740');ctx.fillStyle=g;ctx.fillRect(0,0,VW,VH);
+ const k=cam.k, s=S*k, pad=s*2;
+ const vis=c=>{const [x,y]=w2s(c.x,c.y);return x>-pad&&y>-pad&&x<VW+pad&&y<VH+pad?[x,y]:null;};
+ // ocean: faint hex grid + painted waves
+ if(s>6){const [wx0,wy0]=s2w(0,0),[wx1,wy1]=s2w(VW,VH);const r0=Math.max(0,Math.floor((-wy1-M.y0)/H)-1),r1=Math.min(M.rows,Math.ceil((-wy0-M.y0)/H)+1);const c0=Math.max(0,Math.floor((wx0-M.x0)/W)-1),c1=Math.min(M.cols,Math.ceil((wx1-M.x0)/W)+1);
+  ctx.lineWidth=1;for(let r=r0;r<r1;r++)for(let c=c0;c<c1;c++){if(byRC.has(r*1000+c))continue;const [x,y]=w2s(M.x0+c*W+(r%2?W/2:0),-(M.y0+r*H));ctx.strokeStyle='rgba(140,200,235,.06)';hexPath(x,y,s*.98);ctx.stroke();
+   if(s>9){const q={r,c};ctx.strokeStyle='rgba(170,215,240,.16)';ctx.lineWidth=Math.max(1,s*.05);for(let i=0;i<2;i++){const ox=x+(rnd(q,i)-.5)*s,oy=y+(rnd(q,i+4)-.5)*s*.9;ctx.beginPath();ctx.arc(ox,oy,s*.16,Math.PI*1.15,Math.PI*1.85);ctx.arc(ox+s*.3,oy,s*.16,Math.PI*1.15,Math.PI*1.85);ctx.stroke();}ctx.lineWidth=1;}}}
+ // shallow water
+ for(const c of shallow){const p=vis(c);if(!p)continue;hexPath(p[0],p[1],s*1.01);ctx.fillStyle='rgba(64,168,190,.42)';ctx.fill();}
+ // land base
+ const painted=lens.id==='terrain'||lens.id==='landcover';
+ for(const c of cells){const p=vis(c);if(!p)continue;const [x,y]=p;
+  if(c.own!=='G')continue;
+  let col;
+  if(lens.val){col=(lens.ramp||RAMP)(lensT(lens,c));}
+  else if(lens.id==='regions'){col=N2COL[R[c.nuts].nuts2];}
+  else if(lens.id==='landcover'){col=LCC[lcDom(c)];}
+  else if(lens.id==='mterr'){col=MTC[DATA.munis[c.mu].terr]||'#777';}
+  else if(lens.id==='islands'){col=c.isl?ISC(c.isl):'#4a5240';}
+  else{col=c.paint;}
+  if(lens.pois||lens.id==='growth'||lens.id==='transport'){col=shadeHex(c.paint,-.35);}
+  hexPath(x,y,s*1.03);ctx.fillStyle=col;ctx.fill();
+  if(s>8&&painted){hexPath(x,y,s*.99);ctx.strokeStyle='rgba(30,25,10,.10)';ctx.lineWidth=1;ctx.stroke();}
+  if(selRegion&&c.nuts===selRegion){hexPath(x,y,s*.96);ctx.fillStyle='rgba(255,230,140,.28)';ctx.fill();}
+  if(selMuni!==null&&c.mu===selMuni){hexPath(x,y,s*.96);ctx.fillStyle='rgba(255,255,255,.3)';ctx.fill();}
+ }
+ // coastline: sand on the land side, foam on the sea side
+ if(s>3){for(const c of land){const p=vis(c);if(!p)continue;const ns=nb(c.r,c.c);for(let i=0;i<6;i++){if(byRC.has(ns[i][0]*1000+ns[i][1]))continue;
+   const ox=M.x0+ns[i][1]*W+(ns[i][0]%2?W/2:0),oy=-(M.y0+ns[i][0]*H);const [x2,y2]=w2s(ox,oy);const dx=x2-p[0],dy=y2-p[1],L=Math.hypot(dx,dy),hl=s/2*1.02;
+   const e=(f,w,col)=>{const mx=p[0]+dx*f,my=p[1]+dy*f;ctx.beginPath();ctx.moveTo(mx-dy/L*hl,my+dx/L*hl);ctx.lineTo(mx+dy/L*hl,my-dx/L*hl);ctx.strokeStyle=col;ctx.lineWidth=w;ctx.stroke();};
+   if(painted)e(.47,Math.max(1,s*.1),'rgba(232,214,160,.75)');e(.56,Math.max(1,s*.07),'rgba(235,248,255,.45)');}}}
+ // painted decorations, back to front
+ if(painted||lens.id==='regions'||lens.pois||lens.id==='growth'||lens.id==='transport'){const vs=[];for(const c of land){const p=vis(c);if(p)vs.push([c,p]);}vs.sort((a,b)=>a[1][1]-b[1][1]);
+  const dim=!painted;for(const [c,[x,y]] of vs)terrainDeco(c,x,y,s,dim);}
+ // region borders (NUTS2 thick, NUTS3 thin)
+ if(s>2.2){for(const c of land){const p=vis(c);if(!p)continue;const ns=nb(c.r,c.c);
+  for(let i=0;i<6;i++){const o=byRC.get(ns[i][0]*1000+ns[i][1]);if(!o||o.own!=='G')continue;if(o.nuts===c.nuts){if(s>11&&o.mu!==c.mu&&c.r*1000+c.c<o.r*1000+o.c){const [x2,y2]=w2s(o.x,o.y);const mx=(p[0]+x2)/2,my=(p[1]+y2)/2,dx=x2-p[0],dy=y2-p[1],L=Math.hypot(dx,dy),hl=s/2;ctx.beginPath();ctx.moveTo(mx-dy/L*hl,my+dx/L*hl);ctx.lineTo(mx+dy/L*hl,my-dx/L*hl);ctx.setLineDash([3,3]);ctx.strokeStyle='rgba(255,250,230,.35)';ctx.lineWidth=1;ctx.stroke();ctx.setLineDash([]);}continue;}const n2=R[o.nuts].nuts2!==R[c.nuts].nuts2;if(!n2&&s<6)continue;
+   const [x2,y2]=w2s(o.x,o.y);const mx=(p[0]+x2)/2,my=(p[1]+y2)/2,dx=x2-p[0],dy=y2-p[1],L=Math.hypot(dx,dy),hl=s/2*1.02;ctx.beginPath();ctx.moveTo(mx-dy/L*hl,my+dx/L*hl);ctx.lineTo(mx+dy/L*hl,my-dx/L*hl);
+   ctx.strokeStyle=n2?(lens.id==='terrain'?N2COL[R[c.nuts].nuts2]:'rgba(255,240,200,.85)'):'rgba(255,240,200,.35)';ctx.lineWidth=n2?Math.max(1.5,s*.16):1;ctx.stroke();}}}
+ // rivers & lakes
+ ctx.lineCap='round';ctx.lineJoin='round';
+ ctx.strokeStyle='rgba(90,170,230,.9)';ctx.lineWidth=Math.max(1,s*.12);
+ for(const [n,pts] of DATA.rivers){ctx.beginPath();pts.forEach(([lo,la],i)=>{const [x,y]=w2s(...proj(lo,la));i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();}
+ ctx.fillStyle='rgba(70,150,210,.9)';for(const [n,pts] of DATA.lakes){ctx.beginPath();pts.forEach(([lo,la],i)=>{const [x,y]=w2s(...proj(lo,la));i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.fill();}
+ drawLines(s);
+ if(lens.id==='quakes')drawQuakes(s);
+ // neighbour labels
+ ctx.font=`italic ${Math.max(11,Math.min(18,s*1.4))}px Georgia`;ctx.fillStyle='rgba(220,220,200,.45)';ctx.textAlign='center';
+ for(const [t,lo,la] of [['Aegean Sea',25.0,38.9],['Thracian Sea',25.0,40.55],['Libyan Sea',24.6,34.75],['Ionian Sea',19.9,37.6],['Sea of Crete',25.0,35.85],['Mediterranean Sea',23.0,34.95]]){const [x,y]=w2s(...proj(lo,la));ctx.fillText(t,x,y);}
+ // pois
+ drawPois(s);
+ // cities
+ PLACED.length=0;drawCities(s);drawIslands(s);drawTowns(s);
+ if(POIL.length){const fz=Math.max(10,Math.min(13,s*.55));ctx.font=`${fz}px Georgia`;ctx.textAlign='center';ctx.textBaseline='alphabetic';for(const [t,x,y] of POIL){const tw=ctx.measureText(t).width;if(hit(x-tw/2,y-fz*.5,tw,fz*1.1))continue;PLACED.push([x-tw/2,y-fz*.5,tw,fz*1.1]);ctx.lineWidth=3;ctx.strokeStyle='rgba(10,15,25,.8)';ctx.strokeText(t,x,y+fz*.4);ctx.fillStyle='#fff';ctx.fillText(t,x,y+fz*.4);}}
+ // selection
+ if(sel){const [x,y]=w2s(sel.x,sel.y);hexPath(x,y,s*.95);ctx.strokeStyle='#fff3b0';ctx.lineWidth=2.5;ctx.stroke();}
+ if(snap.width!==cv.width||snap.height!==cv.height){snap.width=cv.width;snap.height=cv.height;}sctx.setTransform(1,0,0,1,0,0);sctx.drawImage(cv,0,0);snapCam={x:cam.x,y:cam.y,k:cam.k};lastFull=performance.now();
+}
+function tree(x,y,r,conifer){ctx.fillStyle='rgba(20,30,10,.28)';ctx.beginPath();ctx.ellipse(x+r*.35,y+r*.55,r*.9,r*.4,0,0,7);ctx.fill();
+ if(conifer){ctx.fillStyle='#2f5a2c';ctx.beginPath();ctx.moveTo(x,y-r*1.6);ctx.lineTo(x-r*.75,y+r*.4);ctx.lineTo(x+r*.75,y+r*.4);ctx.fill();ctx.fillStyle='#3f7337';ctx.beginPath();ctx.moveTo(x,y-r*1.6);ctx.lineTo(x-r*.75,y+r*.4);ctx.lineTo(x-r*.1,y+r*.4);ctx.fill();}
+ else{ctx.fillStyle='#3c6a2f';ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.fillStyle='#5b8d3e';ctx.beginPath();ctx.arc(x-r*.3,y-r*.3,r*.55,0,7);ctx.fill();}}
+function terrainDeco(c,x,y,s,dim){if(s<4)return;ctx.save();ctx.globalAlpha=dim?.45:1;
+ const [tr,cr,rg,bu]=c.lc;const big=c.t==='mountains'||c.t==='peaks';
+ // fields
+ if(cr>.2&&s>6&&!big){const n=cr>.6?3:cr>.35?2:1;for(let i=0;i<n;i++){const fx=x+(rnd(c,30+i)-.5)*s*.9,fy=y+(rnd(c,40+i)-.5)*s*.8,w=s*.42,h=s*.26;ctx.save();ctx.translate(fx,fy);ctx.rotate((rnd(c,50+i)-.5)*.9);
+   const cols=rnd(c,60+i)>.5?['#d8c66a','#c9b456']:['#9cbf55','#8bae49'];for(let j=0;j<4;j++){ctx.fillStyle=cols[j%2];ctx.fillRect(-w/2,-h/2+j*h/4,w,h/4+.5);}ctx.strokeStyle='rgba(90,70,30,.35)';ctx.lineWidth=.8;ctx.strokeRect(-w/2,-h/2,w,h);ctx.restore();}}
+ // shrubs on rangeland
+ if(rg>.3&&s>7){ctx.fillStyle='rgba(95,105,45,.75)';const n=Math.round(rg*5);for(let i=0;i<n;i++){ctx.beginPath();ctx.arc(x+(rnd(c,70+i)-.5)*s*1.2,y+(rnd(c,80+i)-.5)*s,s*.06,0,7);ctx.fill();}}
+ // hills
+ if(c.t==='hills'||c.t==='highlands'){const n=c.t==='highlands'?3:2;for(let i=0;i<n;i++){const ox=x+(i-(n-1)/2)*s*.5+(rnd(c,i)-.5)*s*.15,oy=y+s*.22+(rnd(c,i+2)-.5)*s*.2,rr=s*(c.t==='highlands'?.32:.27);
+   ctx.beginPath();ctx.ellipse(ox,oy,rr,rr*.62,0,Math.PI,0);ctx.closePath();ctx.fillStyle=c.t==='highlands'?'#7f7a4a':'#9b9858';ctx.fill();
+   ctx.beginPath();ctx.ellipse(ox,oy,rr,rr*.62,0,Math.PI*1.5,0);ctx.lineTo(ox,oy);ctx.closePath();ctx.fillStyle='rgba(40,35,10,.22)';ctx.fill();}}
+ // mountains
+ if(big){const n=c.t==='peaks'?3:2;for(let i=0;i<n;i++){const ox=x+(i-(n-1)/2)*s*.48+(rnd(c,i)-.5)*s*.15,oy=y+s*.32,h=s*(c.t==='peaks'?1.05:.78)*(i===1&&n===3?1.15:.92);
+   ctx.beginPath();ctx.moveTo(ox-h*.6,oy);ctx.lineTo(ox,oy-h);ctx.lineTo(ox+h*.6,oy);ctx.closePath();ctx.fillStyle='#8a7a68';ctx.fill();
+   ctx.beginPath();ctx.moveTo(ox,oy-h);ctx.lineTo(ox+h*.6,oy);ctx.lineTo(ox+h*.08,oy);ctx.closePath();ctx.fillStyle='#62564a';ctx.fill();
+   if(c.elev>1450){ctx.beginPath();ctx.moveTo(ox-h*.22,oy-h*.62);ctx.lineTo(ox,oy-h);ctx.lineTo(ox+h*.22,oy-h*.62);ctx.lineTo(ox+h*.07,oy-h*.68);ctx.lineTo(ox-h*.05,oy-h*.6);ctx.closePath();ctx.fillStyle='#f6f6f2';ctx.fill();}}}
+ // forests
+ if(tr>.15&&s>5){const n=Math.min(7,Math.round(tr*(big?4:7)));const con=c.elev>900;for(let i=0;i<n;i++){const ox=x+(rnd(c,90+i)-.5)*s*1.15,oy=y+(rnd(c,100+i)-.5)*s*.95+(big?s*.25:0);tree(ox,oy,s*(.11+rnd(c,110+i)*.04),con);}}
+ // villages / towns
+ if(bu>.12&&s>6&&!c.city){const n=Math.min(5,Math.round(bu*10));for(let i=0;i<n;i++){const hx=x+(rnd(c,120+i)-.5)*s*.8,hy=y+(rnd(c,130+i)-.5)*s*.6,w=s*.13;ctx.fillStyle='#eee4cf';ctx.fillRect(hx-w/2,hy-w*.4,w,w*.7);ctx.fillStyle='#b5523a';ctx.beginPath();ctx.moveTo(hx-w*.6,hy-w*.4);ctx.lineTo(hx,hy-w);ctx.lineTo(hx+w*.6,hy-w*.4);ctx.fill();}}
+ ctx.restore();}
+const PIC={wonder:'🏛',natural:'⛰',univ:'🎓',energy:'⚡',mine:'⛏',port:'⚓',airport:'✈️',resource:'✦',disaster:'⚠',site:'🏺',castle:'🏰',museum:'🖼',monastery:'☦️',cathedral:'⛪',hospital:'🏥',natura:'🦋',polis:'⚱️'};
+const FIC={Wind:'🌬',Solar:'☀️',Hydro:'💧',Gas:'🔥',Coal:'🏭',Oil:'🛢',Waste:'♻️'};
+const PDOIC={olive:'🫒',cheese:'🧀',fruit:'🍎',veg:'🥔',nuts:'🥜',saffron:'🌸',mastic:'🌿',bread:'🍞',fish:'🐟',honey:'🍯',cattle:'🐑'};
+const RIC={mastic:'🌿',saffron:'🌸',olive:'🫒',wine:'🍇',nuts:'🥜',cotton:'☁️',tobacco:'🍂',fruit:'🍑',furs:'🦊',cattle:'🐐',fish:'🐟',honey:'🍯',timber:'🌲',herbs:'🌱'};
+const DIC={quake:'💥',fire:'🔥',flood:'🌊',peak:'🏔',park:'🌲',volcano:'🌋'};
+function poiIcon(p){if(p.kind==='plant')return FIC[p.sub]||'⚡';if(p.kind==='pdo')return PDOIC[p.sub]||'✦';if(p.kind==='resource')return RIC[p.sub]||'✦';if(p.kind==='disaster'||p.kind==='natural')return DIC[p.sub]||'⚠';if(p.kind==='energy')return p.sub==='Hydro'?'💧':p.sub==='Lignite'?'🏭':'⚡';if(p.kind==='mine')return p.sub==='Refinery'?'🛢':'⛏';return PIC[p.kind];}
+function drawLines(s){const full=lens.id==='transport',faint=(lens.id==='terrain'||lens.id==='landcover')&&s>4.5;if(!full&&!faint)return;
+ ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+ const path=pts=>{ctx.beginPath();pts.forEach(([x0,y0],i)=>{const [x,y]=w2s(x0,y0);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});};
+ const sty={ferry:[full?'rgba(235,245,255,.75)':null,Math.max(1,s*.07),[s*.35,s*.3]],road:[full?'rgba(235,205,150,.85)':'rgba(120,85,50,.45)',Math.max(1,s*(full?.12:.08)),null],hwy:[full?'#f2a93b':'rgba(110,70,40,.6)',Math.max(1.5,s*(full?.2:.12)),null],rail:[full?'#2a2a2a':'rgba(40,35,30,.55)',Math.max(1.5,s*(full?.16:.1)),null]};
+ for(const k of ['ferry','road','hwy','rail']){const [col,w,dash]=sty[k];if(!col)continue;
+  for(const [kk,pts] of TL){if(kk!==k)continue;path(pts);
+   if(k==='rail'){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.setLineDash([]);ctx.stroke();if(full&&s>3){ctx.strokeStyle='#eee';ctx.lineWidth=w*.45;ctx.setLineDash([w*1.6,w*1.6]);ctx.stroke();}}
+   else{if(k==='hwy'&&full){ctx.strokeStyle='rgba(60,30,10,.6)';ctx.lineWidth=w+2;ctx.setLineDash([]);ctx.stroke();}ctx.strokeStyle=col;ctx.lineWidth=w;ctx.setLineDash(dash||[]);ctx.stroke();}}}
+ ctx.setLineDash([]);ctx.restore();}
+function drawQuakes(s){ctx.save();const big=QK.filter(q=>q.m>=5.5||(s>6&&q.m>=5));
+ for(const q of big.slice().reverse()){const [x,y]=w2s(q.x,q.y);if(x<-60||y<-60||x>VW+60||y>VH+60)continue;const r=Math.max(3,(q.m-4.4)*s*.45);
+  ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=q.m>=6.5?'rgba(255,60,40,.35)':q.m>=6?'rgba(255,140,40,.3)':'rgba(255,220,80,.22)';ctx.fill();ctx.strokeStyle=q.m>=6.5?'#ff5a3c':q.m>=6?'#ffa040':'#ffe070';ctx.lineWidth=1.2;ctx.stroke();
+  if(q.m>=6.3&&s>2.5){ctx.font=`bold ${Math.max(10,Math.min(13,s*.7))}px Georgia`;ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText('M'+q.m+' · '+q.yr,x,y-r-4);}}
+ ctx.restore();}
+function drawPois(s){
+ const show=lens.id==='growth'?new Set():lens.pois?new Set(lens.pois):new Set(s>5?['wonder','natural','resource','airport','port','univ','energy','mine']:['wonder']);
+ if(lens.id==='terrain'&&s<=5)show.add('natural');
+ const sz=Math.max(12,Math.min(26,s*1.1));ctx.font=`${sz}px system-ui, "Apple Color Emoji","Segoe UI Emoji"`;ctx.textAlign='center';ctx.textBaseline='middle';
+ const byCell=new Map();
+ for(const p of DATA.pois){if(!show.has(p.kind))continue;if(!byCell.has(p.cell))byCell.set(p.cell,[]);byCell.get(p.cell).push(p);}
+ POIL.length=0;const many=lens.pois&&lens.pois.length&&['site','natura','hospital','monastery','plant','pdo'].some(k=>lens.pois.includes(k));const per=many?(s<8?1:s<12?2:3):3;
+ for(const [c,ps] of byCell){const [x,y]=w2s(c.x,c.y);if(x<-30||y<-30||x>VW+30||y>VH+30)continue;
+  if(many)ps.sort((a,b)=>(b.sl||b.mw||0)-(a.sl||a.mw||0));const np=Math.min(per,ps.length);
+  ps.slice(0,np).forEach((p,i)=>{const ox=x+(i-(np-1)/2)*sz*.9,oy=y-(c.city?sz*.9:0);
+   if(p.kind==='wonder'||lens.pois){ctx.beginPath();ctx.arc(ox,oy,sz*.62,0,7);ctx.fillStyle=p.kind==='wonder'?'rgba(70,50,10,.85)':p.kind==='disaster'?'rgba(90,20,20,.85)':'rgba(15,25,35,.8)';ctx.fill();ctx.strokeStyle=p.kind==='wonder'?'#e8c56b':'#8aa';ctx.lineWidth=1.5;ctx.stroke();}
+   if(p.kind==='wonder')temple(ox,oy,sz*.62);else ctx.fillText(poiIcon(p),ox,oy+1);});
+  if(lens.pois&&s>7)POIL.push([ps[0].name.split('(')[0].slice(0,26),x,y+sz*.95]);
+ }
+ ctx.textBaseline='alphabetic';}
+function drawCities(s){
+ const rank=new Map(CR.map((c,i)=>[c,i]));
+ const fs=Math.max(10,Math.min(15,s*.9));const placed=PLACED;
+ const order=DATA.cities.slice().sort((a,b)=>(rank.has(a)?rank.get(a):99)-(rank.has(b)?rank.get(b):99));
+ for(const ct of DATA.cities)ct._bb=null;
+ if(s>4&&lens.id!=='growth')for(const c of land){if(!c.city)continue;const [x,y]=w2s(c.x,c.y);if(x<-40||y<-40||x>VW+40||y>VH+40)continue;ctx.fillStyle='#d8cfb8';const bs=s*.22;for(let i=0;i<4;i++){ctx.fillRect(x-s*.35+i*s*.19,y-bs*(1+rnd(c,i))*.8+s*.15,s*.15,bs*(1+rnd(c,i))*.8);}}
+ if(lens.id==='growth'){drawGrowth(s);return;}
+ for(const ct of order){
+  if(ct.cell.city!==ct)continue;
+  const rk=rank.has(ct)?rank.get(ct):999;
+  if(s<3.2&&rk>10)continue;if(s<5&&rk>24)continue;if(s<8&&rk>70)continue;
+  let [x,y]=w2s(ct.cell.x,ct.cell.y);if(x<-80||y<-40||x>VW+80||y>VH+40)continue;
+  // city tile marker
+  const more=ct.cell.cities.length>1&&s>6?' +'+(ct.cell.cities.length-1):'';const label=ct.name.toUpperCase()+more, pop=ct.pop?fmt(ct.pop):'';
+  ctx.font=`bold ${fs}px Georgia`;const tw=ctx.measureText(label).width;ctx.font=`${fs*.85}px Georgia`;const pw=pop?ctx.measureText(pop).width+10:0;
+  const bw=tw+pw+16, bh=fs*1.55, bx=x-bw/2, by=y-s*.9-bh;
+  if(placed.some(([px,py,pw2,ph])=>bx<px+pw2+2&&bx+bw+2>px&&by<py+ph+1&&by+bh+1>py))continue;placed.push([bx,by,bw,bh]);
+  const col=N2COL[R[ct.nuts].nuts2];
+  ctx.fillStyle='rgba(15,20,30,.9)';roundRect(bx,by,bw,bh,bh/2);ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=2;ctx.stroke();
+  if(pop){ctx.fillStyle=col;roundRect(bx,by,pw+8,bh,bh/2);ctx.fill();ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText(pop,bx+(pw+8)/2,by+bh*.68);}
+  ctx.font=`bold ${fs}px Georgia`;ctx.fillStyle=ct.capital?'#ffe9a8':'#f3ead2';ctx.textAlign='left';ctx.fillText((ct.capital?'★ ':'')+label,bx+pw+(pop?6:8),by+bh*.7);
+  ct._bb=[bx,by,bw,bh];
+ }}
+function temple(x,y,r){ctx.save();ctx.fillStyle='#f1d58a';ctx.beginPath();ctx.moveTo(x-r*.62,y-r*.22);ctx.lineTo(x,y-r*.62);ctx.lineTo(x+r*.62,y-r*.22);ctx.closePath();ctx.fill();for(let i=0;i<4;i++)ctx.fillRect(x-r*.5+i*r*.3,y-r*.16,r*.13,r*.52);ctx.fillRect(x-r*.62,y+r*.38,r*1.24,r*.13);ctx.restore();}
+function drawGrowth(s){const gp=[];const ord=DATA.cities.filter(c=>c.pop&&c.p11).sort((a,b)=>b.pop-a.pop);ctx.textAlign='center';
+ for(const ct of ord){const [x,y]=w2s(...proj(ct.lon,ct.lat));if(x<-40||y<-40||x>VW+40||y>VH+40)continue;const g=ct.pop/ct.p11-1;const r=Math.max(3,Math.sqrt(ct.pop)/Math.sqrt(643452)*s*4.2);
+  ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=g>=0?`rgba(80,200,120,${.45+Math.min(.5,g*4)})`:`rgba(230,80,70,${.45+Math.min(.5,-g*4)})`;ctx.fill();ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1;ctx.stroke();
+  ct._bb=[x-r,y-r,2*r,2*r];
+  if(r>7||s>9){ctx.font=`${Math.max(10,Math.min(13,s*.7))}px Georgia`;const tx=`${ct.name} ${g>=0?'+':''}${(g*100).toFixed(1)}%`,tw=ctx.measureText(tx).width,bx=x-tw/2,by=y-r-16;
+   if(!gp.some(([px,py,pw])=>bx<px+pw+4&&bx+tw+4>px&&by<py+15&&by+15>py)){gp.push([bx,by,tw]);ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(bx-3,by,tw+6,15);ctx.fillStyle='#fff';ctx.fillText(tx,x,by+12);}}}}
+const PLACED=[],POIL=[];
+const hit=(x,y,w,h)=>PLACED.some(([px,py,pw,ph])=>x<px+pw+2&&x+w+2>px&&y<py+ph+1&&y+h+1>py);
+for(const i of DATA.islands){const p=proj(i.lon,i.lat);i.x=p[0];i.y=p[1];i.cell=i.ontile?nearestLand(i.lon,i.lat):null;}
+for(const t of DATA.towns){const p=proj(t.lon,t.lat);t.x=p[0];t.y=p[1];t.cell=nearestLand(t.lon,t.lat);(t.cell.towns=t.cell.towns||[]).push(t);}
+const ISLBY={};for(const i of DATA.islands)if(!ISLBY[i.name]||(i.area||0)>(ISLBY[i.name].area||0))ISLBY[i.name]=i;
+function drawIslands(s){if(lens.id==='growth')return;const minA=lens.id==='islands'?0:s<3?250:s<5?40:s<8?8:0;ctx.textAlign='center';
+ for(const i of DATA.islands){const a=i.area||0;if(minA>0&&a<minA)continue;if(minA===0&&!a&&!i.pop&&s<10)continue;
+  const [x,y]=w2s(i.x,i.y);if(x<-60||y<-30||x>VW+60||y>VH+30)continue;
+  const fz=Math.max(10,Math.min(20,6+Math.log10(1+a)*4.2))*(s>8?1.1:1);ctx.font=`italic ${fz}px Georgia`;const tw=ctx.measureText(i.name).width;
+  let ok=null;for(const dy of [0,-fz*.95,fz*.95,-fz*1.9,fz*1.9]){const bx=x-tw/2,by=y+dy-fz*.85;if(!hit(bx,by,tw,fz*1.1)){ok=dy;PLACED.push([bx,by,tw,fz*1.1]);break;}}if(ok===null)continue;
+  ctx.lineWidth=3;ctx.strokeStyle='rgba(8,25,40,.85)';ctx.strokeText(i.name,x,y+ok);ctx.fillStyle='#e9f3f7';ctx.fillText(i.name,x,y+ok);}}
+function drawTowns(s){if(s<7||lens.id==='growth')return;const minP=s<9?5000:s<13?2500:0;ctx.textAlign='left';const fz=Math.max(10,Math.min(12.5,s*.6));ctx.font=`${fz}px Georgia`;
+ for(const t of DATA.towns){if(t.pop<minP)break;const [x,y]=w2s(t.x,t.y);if(x<-40||y<-20||x>VW+40||y>VH+20)continue;const tw=ctx.measureText(t.name).width;
+  if(hit(x-4,y-fz,tw+10,fz+4))continue;PLACED.push([x-4,y-fz,tw+10,fz+4]);
+  ctx.beginPath();ctx.arc(x,y-fz*.35,2.6,0,7);ctx.fillStyle='#fff7df';ctx.fill();ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=1;ctx.stroke();
+  ctx.lineWidth=2.5;ctx.strokeStyle='rgba(20,20,10,.75)';ctx.strokeText(t.name,x+5,y);ctx.fillStyle='#fff7df';ctx.fillText(t.name,x+5,y);}}
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+// ---------- input ----------
+const ptrs=new Map();let drag=null,moved=0,pinch=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);moved=0;stopTour();
+ if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),k:cam.k,m:s2w((a[0]+b[0])/2,(a[1]+b[1])/2)};drag=null;}else drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y};});
+cv.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,[e.clientX,e.clientY]);if(drag||pinch)settle();
+ if(pinch&&ptrs.size>=2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);cam.k=clampK(pinch.k*d/pinch.d);const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;cam.x=pinch.m[0]-(mx-VW/2)/cam.k;cam.y=pinch.m[1]-(my-VH/2)/cam.k;moved=99;draw();}
+ else if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved=Math.max(moved,Math.hypot(dx,dy));cam.x=drag.cx-dx/cam.k;cam.y=drag.cy-dy/cam.k;draw();}});
+const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(drag&&moved<6&&e.type==='pointerup')tap(e.clientX,e.clientY);drag=null;};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+let K0=1;const clampK=k=>Math.max(K0*.7,Math.min(K0*14,k));
+cv.addEventListener('wheel',e=>{e.preventDefault();stopTour();const m=s2w(e.clientX,e.clientY);cam.k=clampK(cam.k*Math.exp(-e.deltaY*.0015));cam.x=m[0]-(e.clientX-VW/2)/cam.k;cam.y=m[1]-(e.clientY-VH/2)/cam.k;settle();draw();},{passive:false});
+function tap(sx,sy){
+ for(const ct of DATA.cities){if(!ct._bb)continue;const [bx,by,bw,bh]=ct._bb;if(sx>=bx&&sx<=bx+bw&&sy>=by&&sy<=by+bh){cityView(ct);return;}}
+ const [wx,wy]=s2w(sx,sy);let b=null,bd=1e18;for(const c of cells){const d=(c.x-wx)**2+(c.y-wy)**2;if(d<bd){bd=d;b=c;}}
+ if(!b||bd>S*S*1.2||b.own!=='G'){sel=null;selRegion=null;selMuni=null;hideInfo();draw();return;}
+ sel=b;selRegion=null;showTile(b);draw();}
+// ---------- panels ----------
+const info=document.getElementById('info');
+function hideInfo(){info.style.display='none';}
+const YI=['🌾','⚙️','💰','🔬','🎭','🙏'],YN=['Food','Production','Gold','Science','Culture','Faith'];
+function poiLine(p){let extra='';if(XK[p.kind]){extra=p.kind==='natura'?` · Natura 2000 ${p.code||''}${p.area?' · '+p.area.toLocaleString()+' km²':''}`:p.kind==='plant'?` · ${p.sub} · ${p.mw} MW`:p.kind==='pdo'?` · ${p.pdo}${p.el?' · '+p.el:''}`:` · ${XK[p.kind].toLowerCase()}${p.el&&p.kind!=='polis'?' · '+p.el:''}`;}else if(p.kind==='wonder')extra=` · UNESCO ${p.year} — ${p.note}`;else if(p.kind==='natural')extra=p.sub==='peak'?` · ${p.value} m`:p.sub==='park'?` · national park since ${p.value}`:p.value?` · last eruption ${p.value}`:'';else if(p.kind==='disaster')extra=` · ${p.year} — ${p.note}`;else if(p.kind==='airport')extra=` (${p.iata})`;else if(p.sub)extra=` · ${p.sub}`;return `<div style="margin:3px 0">${poiIcon(p)} <b>${p.name}</b><span class="sub">${extra}</span></div>`;}
+function islLine(i){return `<div class="kv"><span>Name</span><span><b>${i.name}</b>${i.el?' · '+i.el:''}</span>${i.area?`<span>Area</span><span>${i.area.toLocaleString()} km²</span>`:''}${i.pop?`<span>Population</span><span>${i.pop.toLocaleString()} (Wikidata)</span>`:''}${i.cluster?`<span>Group</span><span>${i.cluster}</span>`:''}${i.tiles?`<span>Tiles</span><span>${i.tiles}</span>`:''}</div>`;}
+function lcBars(lc){return `<div class="bars">${LCN.map((n,i)=>lc[i]>0?`<div class="b"><span class="lab">${n}</span><span class="tr"><span class="fl" style="width:${lc[i]*100}%;background:${LCC[i]}"></span></span><span class="v">${Math.round(lc[i]*100)}%</span></div>`:'').join('')}</div>`;}
+function muniBlock(mi){const m=DATA.munis[mi];return `<div class="kv"><span>Δήμος</span><span><b>${m.el}</b> (${m.name})</span><span>Seat</span><span>${m.seat}</span><span>Population 2021</span><span>${m.pop.toLocaleString()}</span><span>Area</span><span>${m.area.toLocaleString()} km²</span><span>Density</span><span>${Math.round(m.pop/Math.max(1,m.area)).toLocaleString()} people/km²</span><span>Type</span><span>${m.terr}</span>${m.bf?`<span>Blue Flag beaches</span><span>🏖 ${m.bf} (2024)</span>`:''}</div><div style="margin-top:6px"><button class="btn" data-mu="${mi}">🗺 Show municipality</button></div>`;}
+function bindMu(root){root.querySelectorAll('[data-mu]').forEach(b=>b.onclick=()=>{closeModal();focusMuni(+b.dataset.mu);});}
+function focusMuni(mi){selMuni=mi;selRegion=null;const hs=land.filter(c=>c.mu===mi);if(!hs.length)return;const xs=hs.map(c=>c.x),ys=hs.map(c=>c.y);flyTo((Math.min(...xs)+Math.max(...xs))/2,(Math.min(...ys)+Math.max(...ys))/2,Math.min(K0*9,Math.min(VW/(Math.max(...xs)-Math.min(...xs)+50),VH/(Math.max(...ys)-Math.min(...ys)+70))),()=>{});}
+function showTile(c){const r=R[c.nuts];
+ info.innerHTML=`<button class="x" onclick="this.parentNode.style.display='none'">×</button><h2>${c.city?c.city.name:c.isl?c.isl:cap1(c.t)}</h2><div class="sub">${r.name} · ${r.n2name}</div>
+ <div class="yields">${c.yl.map((v,i)=>v?`<span title="${YN[i]}">${YI[i]} ${v}</span>`:'').join('')}</div>
+ <div class="kv"><span>Terrain</span><span>${cap1(c.t)}${c.coast?' · coastal':''}</span><span>Elevation</span><span>${Math.max(0,c.elev)} m</span><span>People (census 2021)</span><span>${fmt(c.pop)}</span><span>GDP (estimated)</span><span>${eur(c.gdp)}</span><span>Regional GDP/person</span><span>€${fmt(r.gdppc)}</span><span>Climate (2023–24)</span><span>${c.cl[0]} °C average · Jan ${c.cl[2]}° · Jul ${c.cl[3]}° · ${c.cl[1]} mm rain</span><span>Earthquakes M4+ since 1998</span><span>${c.eq} within 25 km${c.eqmax?' · strongest M'+c.eqmax:''}</span><span>Lat / lon</span><span>${(-c.y/KY+M.lat0).toFixed(2)}, ${(c.x/KX+24).toFixed(2)}</span></div>
+ ${c.isl&&ISLBY[c.isl]?`<h3>Island</h3>${islLine(ISLBY[c.isl])}`:''}
+ ${c.towns?`<h3>Towns & villages on this tile</h3>${c.towns.map(t=>`<span class="chip">${t.name}${t.el?' · '+t.el.split(' ')[0]:''} · ${t.pop.toLocaleString()}</span>`).join('')}`:''}
+ <h3>Land cover (satellite)</h3>${lcBars(c.lc)}
+ <h3>Municipality</h3>${muniBlock(c.mu)}
+ ${c.cities?'<h3>Cities on this tile</h3>'+c.cities.map(ct=>`<div class="chip" style="cursor:pointer" data-cn="${ct.name}">🏙 ${ct.name}${ct.pop?' · '+fmt(ct.pop):''}</div>`).join(''):''}
+ ${c.pois.length?'<h3>On this tile</h3>'+c.pois.slice(0,30).map(poiLine).join('')+(c.pois.length>30?`<div class="sub">+${c.pois.length-30} more</div>`:''):''}
+ <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">${c.city?`<button class="btn" id="cvb">🏙 City view</button>`:''}<button class="btn" id="rgb">📍 Region details</button></div>`;
+ info.style.display='block';
+ if(c.city)document.getElementById('cvb').onclick=()=>cityView(c.city);
+ bindMu(info);
+ info.querySelectorAll('[data-cn]').forEach(el=>el.onclick=()=>cityView(c.cities.find(x=>x.name===el.dataset.cn)));
+ document.getElementById('rgb').onclick=()=>regionView(c.nuts);}
+const cap1=s=>s[0].toUpperCase()+s.slice(1);
+function modal(html){const m=document.getElementById('modal');document.getElementById('modalbox').innerHTML=`<button class="x" id="mx">×</button>`+html;m.style.display='block';document.getElementById('mx').onclick=closeModal;}
+function closeModal(){document.getElementById('modal').style.display='none';}
+document.getElementById('modal').addEventListener('pointerdown',e=>{if(e.target.id==='modal')closeModal();});
+const DICON={'Farmland':'🌾','Industrial Zone':'🏭','Builders Yard':'🧱','Harbor & Market':'⚓','Tech Campus':'💻','Bank':'🏦','Real Estate':'🏘','Commercial Hub':'💼','Government Plaza':'🏛','Theater Square':'🎭'};
+const DKEY={'Farmland':'A','Industrial Zone':'B-E','Builders Yard':'F','Harbor & Market':'G-I','Tech Campus':'J','Bank':'K','Real Estate':'L','Commercial Hub':'M_N','Government Plaza':'O-Q','Theater Square':'R-U'};
+function oneIn(x){return x>0?Math.max(1,Math.round(1/x)):'—';}
+function workforce(r){return `<div class="bars">${Object.keys(NAMES).map(k=>`<div class="b"><span class="lab">${NAMES[k]}</span><span class="tr"><span class="fl" style="width:${Math.min(100,r.share[k]/0.45*100)}%"></span><span class="nat" style="left:${Math.min(100,NATSH[k]/0.45*100)}%"></span></span><span class="v">${pct(r.share[k])}</span></div>`).join('')}</div><div class="sub" style="margin-top:4px">Gold bar = this regional unit, blue tick = Greece. Employment, Eurostat 2021.</div>`;}
+function cityView(ct){const r=R[ct.nuts];
+ const top=ct.districts.length?ct.districts:[];
+ const k=top.length?DKEY[top[0][0]]:Object.keys(NAMES).sort((a,b)=>r.lq[b]-r.lq[a])[0];
+ const line=`<b>1 in ${oneIn(r.share[k])}</b> workers in ${r.name} are ${ROLE[k]}, against <b>1 in ${oneIn(NATSH[k])}</b> nationally.`;
+ const near=DATA.pois.filter(p=>Math.hypot(p.cell.x-ct.cell.x,p.cell.y-ct.cell.y)<30&&p.kind!=='disaster'&&p.kind!=='resource');
+ const cen=ct.p11?[['1991',ct.p91],['2001',ct.p01],['2011',ct.p11],['2021',ct.pop]].filter(a=>a[1]):[];const cmax=Math.max(...cen.map(a=>a[1]),1);
+ const g=ct.p11?ct.pop/ct.p11-1:null;
+ const hist=DATA.pois.filter(p=>['site','castle','museum','monastery','cathedral','polis'].includes(p.kind)&&Math.hypot(p.cell.x-ct.cell.x,p.cell.y-ct.cell.y)<16).sort((a,b)=>(b.sl||0)-(a.sl||0)).slice(0,10);
+ const hosp=DATA.pois.filter(p=>p.kind==='hospital').map(p=>[p,Math.hypot(p.cell.x-ct.cell.x,p.cell.y-ct.cell.y)]).sort((a,b)=>a[1]-b[1])[0];
+ const prods=DATA.pois.filter(p=>(p.kind==='pdo'||p.kind==='resource')&&Math.hypot(p.cell.x-ct.cell.x,p.cell.y-ct.cell.y)<35);
+ modal(`<h2>${ct.capital?'★ ':''}${ct.name}</h2><div class="sub">${r.name} · ${r.n2name}${ct.ancient?` · in ancient times: <b>${ct.ancient}</b>`:''}</div>
+ <div class="yields">${ct.cell.yl.map((v,i)=>v?`<span>${YI[i]} ${v}</span>`:'').join('')}</div>
+ <div class="kv">${ct.pop?`<span>Population</span><span><b>${ct.pop.toLocaleString()}</b> ${ct.src==='census'?'(census 2021)':'(Natural Earth)'}${ct.nrank?` · #${ct.nrank} in Greece`:''}</span>`:''}
+ ${ct.metro?`<span>Urban area</span><span>${ct.metro.toLocaleString()} (Natural Earth)</span>`:''}
+ ${g!==null?`<span>Change 2011→21</span><span style="color:${g>=0?'#7fe0a0':'#ff8a7a'}">${g>=0?'+':''}${(g*100).toFixed(1)}% (${(ct.pop-ct.p11>=0?'+':'')}${(ct.pop-ct.p11).toLocaleString()} people)</span>`:''}
+ <span>Elevation</span><span>${Math.max(0,ct.elev)} m (tile)</span><span>From Athens</span><span>${ct.dAth} km (straight line)</span>
+ <span>Nearest airport</span><span>${ct.n_airport[0]} · ${ct.n_airport[1]} km</span><span>Nearest port</span><span>${ct.n_port[0]} · ${ct.n_port[1]} km</span>
+ <span>Nearest university</span><span>${ct.n_univ[0]} · ${ct.n_univ[1]} km</span><span>Nearest wonder</span><span>${ct.n_wonder[0]} · ${ct.n_wonder[1]} km</span>${hosp?`<span>Nearest hospital</span><span>${hosp[0].name} · ${hosp[1]<6?'on this tile':Math.round(hosp[1])+' km'}</span>`:''}<span>Climate (2023–24)</span><span>${ct.cell.cl[0]} °C average · July ${ct.cell.cl[3]}° · ${ct.cell.cl[1]} mm rain</span><span>Earthquakes M4+</span><span>${ct.cell.eq} within 25 km since 1998${ct.cell.eqmax?' · strongest M'+ct.cell.eqmax:''}</span><span>Unemployment</span><span>${r.unemp}% (${r.n2name}) · Greece ${NUN}%</span><span>Median age</span><span>${r.medage} years (${r.name})</span></div>
+ ${cen.length>1?`<h3>Population by census</h3><div class="bars">${cen.map(([y,v])=>`<div class="b"><span class="lab" style="width:44px">${y}</span><span class="tr"><span class="fl" style="width:${v/cmax*100}%"></span></span><span class="v" style="width:70px">${v.toLocaleString()}</span></div>`).join('')}</div>`:''}
+ ${ct.cell.cities.length>1?`<h3>Also on this tile</h3>${ct.cell.cities.filter(x=>x!==ct).map(x=>`<span class="chip">${x.name}${x.pop?' · '+fmt(x.pop):''}</span>`).join('')}`:''}
+ <h3>Municipality</h3>${muniBlock(ct.muni)}
+ <h3>Land cover around the city</h3>${lcBars(ct.cell.lc)}
+ <h3>Citizens</h3><div class="adv"><div class="ic">👷</div><div class="t">${line}</div></div>
+ <h3>Districts</h3><div class="sub">A city gets a district for every sector where its regional unit has at least 15% more jobs than the Greek average (location quotient ≥ 1.15).</div>
+ ${top.length?top.map(([n,l])=>`<div class="district"><span class="ic">${DICON[n]}</span><div><b>${n}</b><div class="sub">${NAMES[DKEY[n]]} · ${l.toFixed(2)}× national share (${pct(r.share[DKEY[n]])} of jobs)</div></div></div>`).join(''):'<div class="sub" style="margin:6px 0">No specialised district: the economy mirrors the national mix.</div>'}
+ ${near.some(p=>p.kind==='univ')?`<div class="district"><span class="ic">🎓</span><div><b>Campus</b><div class="sub">${near.filter(p=>p.kind==='univ').map(p=>p.name).join(', ')}</div></div></div>`:''}
+ ${near.some(p=>p.kind==='port')?`<div class="district"><span class="ic">⚓</span><div><b>Harbor</b><div class="sub">${near.filter(p=>p.kind==='port').map(p=>'Port of '+p.name).join(', ')}</div></div></div>`:''}
+ ${near.some(p=>p.kind==='airport')?`<div class="district"><span class="ic">✈️</span><div><b>Aerodrome</b><div class="sub">${near.filter(p=>p.kind==='airport').map(p=>p.name+' ('+p.iata+')').join(', ')}</div></div></div>`:''}
+ <h3>Regional economy</h3><div class="kv"><span>GDP (2022)</span><span>${eur(r.gdp)} · ${pct(r.gdp/NAT.gdp)} of Greece</span><span>GDP per person</span><span>€${Math.round(r.gdppc).toLocaleString()} (Greece €${Math.round(NAT.gdp*1e6/NAT.pop).toLocaleString()})</span><span>Population</span><span>${Math.round(r.pop).toLocaleString()}</span></div>
+ <h3>Workforce</h3>${workforce(r)}
+ ${hist.length?'<h3>History & faith within 15 km</h3>'+hist.map(poiLine).join(''):''}${prods.length?'<h3>Local products</h3>'+prods.map(p=>`<span class="chip">${poiIcon(p)} ${p.name}${p.pdo?' · '+p.pdo:''}</span>`).join(''):''}
+ ${near.filter(p=>p.kind==='wonder'||p.kind==='natural').length?'<h3>Wonders within 30 km</h3>'+near.filter(p=>p.kind==='wonder'||p.kind==='natural').map(poiLine).join(''):''}`);_cvbind();}
+function _cvbind(){bindMu(document.getElementById('modalbox'));}
+function regionView(id){const r=R[id];selRegion=id;draw();
+ const ps=DATA.pois.filter(p=>p.cell.nuts===id);
+ modal(`<h2>${r.name}</h2><div class="sub">${r.n2name} · NUTS3 ${id} · ${r.hexes} tiles</div>
+ <div class="kv" style="margin-top:8px"><span>Population (2022)</span><span>${Math.round(r.pop).toLocaleString()}</span><span>GDP (2022)</span><span>${eur(r.gdp)}</span><span>GDP per person</span><span>€${Math.round(r.gdppc).toLocaleString()}</span><span>Jobs (2021)</span><span>${Math.round(r.emp.TOTAL*1000).toLocaleString()}</span><span>Median age</span><span>${r.medage} years · ${r.o65}% aged 65+ (2023)</span></div>
+ <h3>${r.n2name} region (NUTS2)</h3><div class="kv"><span>Unemployment</span><span>${r.unemp}% · Greece ${NUN}%</span><span>University degree (25–64)</span><span>${r.tert}%</span><span>Household income</span><span>€${r.inc.toLocaleString()} per person a year</span><span>Tourist nights</span><span>${fmt(r.nights)} · ${r.npr} per resident</span></div>
+ <h3>Workforce</h3>${workforce(r)}
+ <h3>In this regional unit</h3><div>${Object.keys(XK).map(k=>[k,ps.filter(p=>p.kind===k).length]).filter(a=>a[1]).map(([k,n])=>`<span class="chip">${PIC[k]||poiIcon(ps.find(p=>p.kind===k))} ${n} ${xkl(k,n)}</span>`).join('')}${RBF[id]?`<span class="chip">🏖 ${RBF[id]} Blue Flag beaches</span>`:''}</div>
+ ${ps.filter(p=>!XK[p.kind]).length?'<h3>Wonders, resources & sites</h3>'+ps.filter(p=>!XK[p.kind]).map(poiLine).join(''):''}
+ ${ps.filter(p=>p.kind==='site'||p.kind==='castle'||p.kind==='museum').length?'<h3>Best-known history</h3>'+ps.filter(p=>p.kind==='site'||p.kind==='castle'||p.kind==='museum').sort((a,b)=>b.sl-a.sl).slice(0,8).map(poiLine).join(''):''}`);}
+// ---------- lenses picker ----------
+document.getElementById('bLens').onclick=()=>{const GR=['Map','People','Economy','Nature','Climate & hazards','Culture & faith','Infrastructure'];
+ modal(`<h2>Lenses</h2><div class="sub" style="margin-bottom:10px">${LENS.length} ways to look at Greece</div>${GR.map(g=>`<h3>${g}</h3><div class="lensgrid">${LENS.map((L,i)=>L.g===g?`<div class="lp ${L===lens?'on':''}" data-i="${i}">${L.name}<small>${L.desc.slice(0,90)}${L.desc.length>90?'…':''}</small></div>`:'').join('')}</div>`).join('')}`);
+ document.querySelectorAll('.lp').forEach(el=>el.onclick=()=>{setLens(LENS[+el.dataset.i]);closeModal();});};
+// ---------- advisors ----------
+function advisors(){
+ const CLX=(()=>{const by={};for(const c of land){const b=by[c.nuts]=by[c.nuts]||{n:0,t:0,j:0,r:0,e:0,lo:0};b.n++;b.t+=c.cl[3];b.j+=c.cl[2];b.r+=c.cl[1];b.e+=c.eq;}
+  const L=Object.entries(by).map(([k,b])=>({id:k,name:R[k].name,jul:b.t/b.n,jan:b.j/b.n,rain:b.r/b.n,eq:b.e/b.n}));const mx=(f)=>L.slice().sort((a,b)=>f(b)-f(a));
+  const hot=mx(x=>x.jul)[0],cold=mx(x=>-x.jan)[0],wet=mx(x=>x.rain)[0],dry=mx(x=>-x.rain)[0];
+  const ages=RIDS.map(k=>R[k]).sort((a,b)=>b.medage-a.medage);const n2=[...new Set(RIDS.map(k=>R[k].nuts2))].map(n=>{const r=R[RIDS.find(k=>R[k].nuts2===n)];return [N2NAME[n],r.unemp,r.npr];});
+  const un=n2.slice().sort((a,b)=>b[1]-a[1]),tr=n2.slice().sort((a,b)=>b[2]-a[2]);const bfTop=DATA.munis.slice().sort((a,b)=>(b.bf||0)-(a.bf||0))[0];
+  return {hot:{name:hot.name,v:hot.jul.toFixed(1)},cold:{name:cold.name,v:cold.jan.toFixed(1)},wet:{name:wet.name,v:Math.round(wet.rain)},dry:{name:dry.name,v:Math.round(dry.rain)},
+   shaky:mx(x=>x.eq).slice(0,3).map(x=>'<b>'+x.name+'</b>').join(', '),old:ages[0],young:ages.at(-1),unH:un[0],unL:un.at(-1),tour:tr[0],bfTop};})();
+ const att=RIDS.filter(k=>R[k].nuts2==='EL30');const aPop=att.reduce((s,k)=>s+R[k].pop,0),aGdp=att.reduce((s,k)=>s+R[k].gdp,0);
+ const thes=R.EL522;
+ const byPc=RIDS.slice().sort((a,b)=>R[b].gdppc-R[a].gdppc);
+ const mx=k=>RIDS.slice().sort((a,b)=>R[b].share[k]-R[a].share[k])[0];
+ const farm=mx('A'),ind=mx('B-E'),tour=mx('G-I'),tech=mx('J');
+ const mtn=land.filter(c=>c.t==='mountains'||c.t==='peaks'||c.t==='highlands').length/land.length;
+ const isl=RIDS.filter(k=>['EL41','EL42','EL43','EL62'].includes(R[k].nuts2));const iPop=isl.reduce((s,k)=>s+R[k].pop,0);
+ const quakes=DATA.pois.filter(p=>p.kind==='disaster'&&p.sub==='quake').length;
+ const hi=DATA.pois.filter(p=>p.sub==='peak').sort((a,b)=>b.value-a.value)[0];
+ const lig=DATA.pois.filter(p=>p.sub==='Lignite').length;
+ const wb={};DATA.pois.filter(p=>p.kind==='wonder').forEach(p=>{const n=N2NAME[R[p.cell.nuts].nuts2];wb[n]=(wb[n]||0)+1;});const wmax=Math.max(...Object.values(wb));const top3=Object.keys(wb).filter(n=>wb[n]===wmax).join(', ')+` (${wmax} each)`;
+ const A=[
+ ['💰','Economic advisor',`Attica holds <b>${pct(aPop/NAT.pop)}</b> of the people but produces <b>${pct(aGdp/NAT.gdp)}</b> of the gold. Richest unit per person: <b>${R[byPc[0]].name}</b> (€${fmt(R[byPc[0]].gdppc)}); poorest: <b>${R[byPc.at(-1)].name}</b> (€${fmt(R[byPc.at(-1)].gdppc)}).`],
+ ['👥','Domestic advisor',`Greece has ${fmt(NAT.pop)} citizens. About 1 in ${oneIn(aPop/NAT.pop)} lives in Attica, and the Thessaloniki unit adds ${fmt(thes.pop)}. The ${isl.length} island units hold ${pct(iPop/NAT.pop)} of the people.`],
+ ['🌾','Agricultural advisor',`Our breadbasket is <b>${R[farm].name}</b>: ${pct(R[farm].share.A)} of its workers farm or fish, against ${pct(NATSH.A)} nationally. The Thessalian plain is the largest flat land in the empire.`],
+ ['⚙️','Industrial advisor',`<b>${R[ind].name}</b> is our forge: ${pct(R[ind].share['B-E'])} of jobs in industry and energy. ${lig} big lignite stations in West Macedonia once powered the nation; most are now closing.`],
+ ['⛵','Trade & tourism advisor',`<b>${R[tour].name}</b> lives from the sea and the visitors: ${pct(R[tour].share['G-I'])} of workers are in trade, transport and hospitality (Greece: ${pct(NATSH['G-I'])}).`],
+ ['🔬','Science advisor',`We have ${nU} universities and research centres. Tech workers concentrate in <b>${R[tech].name}</b>: 1 in ${oneIn(R[tech].share.J)} workers, against 1 in ${oneIn(NATSH.J)} nationally.`],
+ ['🎭','Culture advisor',`${nW} UNESCO wonders, the most recent being the Minoan palaces of Crete (2025). They are spread over ${Object.keys(wb).length} of our 13 regions; the most are in ${top3}.`],
+ ['🏔','Geography advisor',`${pct(mtn)} of our land tiles are highlands or mountains. The highest summit is ${hi.name} at ${hi.value} m. Our ${land.length} land tiles include hundreds of islands.`],
+ ['🌡','Climate advisor',`The hottest summers are in <b>${CLX.hot.name}</b> (July average ${CLX.hot.v} °C); the coldest winters in the mountains of <b>${CLX.cold.name}</b> (${CLX.cold.v} °C in January). The wettest unit is <b>${CLX.wet.name}</b> (${CLX.wet.v} mm a year), the driest <b>${CLX.dry.name}</b> (${CLX.dry.v} mm).`],
+ ['💥','Seismic advisor',`${DATA.quakes.length.toLocaleString()} earthquakes of magnitude 4 or more shook our land and seas since 1998. The strongest was M${DATA.quakes[0][2]} in ${DATA.quakes[0][3]}. The most shaken units are ${CLX.shaky}.`],
+ ['👴','Demography advisor',`Our oldest regional unit is <b>${CLX.old.name}</b> (median age ${CLX.old.medage}); the youngest is <b>${CLX.young.name}</b> (${CLX.young.medage}). Unemployment is highest in <b>${CLX.unH[0]}</b> (${CLX.unH[1]}%) and lowest in <b>${CLX.unL[0]}</b> (${CLX.unL[1]}%).`],
+ ['🏖','Tourism advisor',`<b>${CLX.tour[0]}</b> hosts ${CLX.tour[2]} tourist nights per resident a year. We fly ${DATA.munis.reduce((s,m)=>s+(m.bf||0),0)} Blue Flags; ${CLX.bfTop.el} (${CLX.bfTop.name}) alone has ${CLX.bfTop.bf}.`],
+ ['☦️','Faith & history advisor',`The map shows ${XN('site')} archaeological sites, ${XN('castle')} castles, ${XN('museum')} museums, ${XN('monastery')} monasteries and ${XN('cathedral')} cathedrals. ${DATA.cities.concat(DATA.towns).filter(c=>c.ancient).length} of our towns stand on or beside an ancient city.`],
+ ['🧀','Food advisor',`${XN('pdo')} protected local products are placed on the map, from Kalamata olives to Chios mastic. National ones cover all of Greece: ${DATA.pdo_nat.join(', ')}.`],
+ ['🌋','Disaster advisor',`${quakes} major earthquakes are marked since 1950. Recent years brought fire (Mati 2018, Evros 2023) and floods (Storm Daniel 2023). Santorini remains an active volcano.`],
+ ];
+ modal(`<h2>Advisors</h2><div class="sub">Each advisor reads the real data on this map.</div>${A.map(([i,n,t])=>`<div class="adv"><div class="ic">${i}</div><div class="t"><b>${n}</b><br>${t}</div></div>`).join('')}`);}
+document.getElementById('bAdv').onclick=advisors;
+// ---------- explorer ----------
+const COLS=[['name','Region',r=>r.name,null],['n2name','Periphery',r=>r.n2name,null],['pop','Population',r=>r.pop,fmt],['gdp','GDP',r=>r.gdp,eur],['gdppc','GDP / person',r=>r.gdppc,v=>'€'+fmt(v)],['dens','People / km²',r=>r.dens,v=>Math.round(v)],['hexes','Tiles',r=>r.hexes,v=>v],['wonders','Wonders',r=>r.wonders,v=>v],['univ','Universities',r=>r.univ,v=>v],
+ ['medage','Median age',r=>r.medage,v=>v.toFixed(1)],['o65','Aged 65+ %',r=>r.o65/100,pct],['unemp','Unemployment % (region)',r=>r.unemp/100,pct],['tert','Degree % (region)',r=>r.tert/100,pct],['inc','Income / person (region)',r=>r.inc,v=>'€'+fmt(v)],['npr','Tourist nights / resident',r=>r.npr,v=>v.toFixed(1)],['bf','Blue Flags',r=>RBF[r.id]||0,v=>v],
+ ...Object.keys(NAMES).map(k=>['s_'+k,NAMES[k]+' %',r=>r.share[k],pct])];
+const CCOLS=[['name','City',c=>c.name,null],['reg','Regional unit',c=>R[c.nuts].name,null],['pop','Pop. 2021',c=>c.pop||0,v=>v.toLocaleString()],['p11','Pop. 2011',c=>c.p11||0,v=>v?v.toLocaleString():'—'],['chg','Change 2011→21',c=>c.p11?c.pop/c.p11-1:0,v=>(v>=0?'+':'')+(v*100).toFixed(1)+'%'],['p91','Pop. 1991',c=>c.p91||0,v=>v?v.toLocaleString():'—'],['elev','Elevation m',c=>Math.max(0,c.elev),v=>v],['dAth','km to Athens',c=>c.dAth,v=>v],['air','km to airport',c=>c.n_airport[1],v=>v],['gdppc','Region GDP / person',c=>R[c.nuts].gdppc,v=>'€'+fmt(v)],['tjul','July °C',c=>c.cell.cl[3],v=>v.toFixed(1)],['rain','Rain mm',c=>c.cell.cl[1],v=>Math.round(v)],['eq','Quakes M4+ nearby',c=>c.cell.eq,v=>v],['anc','Ancient name',c=>c.ancient||'',null]];
+const CITYROWS=DATA.cities.filter(c=>c.pop);
+DATA.munis.forEach((m,i)=>m.i=i);
+const MCOLS=[['el','Δήμος',m=>m.el,null],['name','Municipality',m=>m.name,null],['reg','Regional unit',m=>R[m.nuts].name,null],['pop','Pop. 2021',m=>m.pop,v=>v.toLocaleString()],['area','Area km²',m=>m.area,v=>Math.round(v).toLocaleString()],['dens','People / km²',m=>m.pop/Math.max(1,m.area),v=>Math.round(v).toLocaleString()],
+ ['forest','Forest %',m=>m.lc?m.lc[0]:0,pct],['crops','Cropland %',m=>m.lc?m.lc[1]:0,pct],['built','Built-up %',m=>m.lc?m.lc[3]:0,pct],['bf','Blue Flags',m=>m.bf||0,v=>v],['terr','Type',m=>m.terr,null]];
+let exMode='regions';
+const ICOLS=[['name','Island',i=>i.name,null],['el','Νησί',i=>i.el||'',null],['area','Area km²',i=>i.area||0,v=>v?v.toLocaleString():'—'],['pop','Population',i=>i.pop||0,v=>v?v.toLocaleString():'—'],['tiles','Tiles',i=>i.tiles||0,v=>v],['reg','Regional unit',i=>R[nearestLand(i.lon,i.lat).nuts].name,null]];
+const ISLROWS=DATA.islands.filter(i=>i.area||i.pop);
+const ST={islands:{sortK:'area',sortD:-1,ex:'area',ey:'pop'},regions:{sortK:'pop',sortD:-1,ex:'gdppc',ey:'s_A'},cities:{sortK:'pop',sortD:-1,ex:'pop',ey:'chg'},munis:{sortK:'pop',sortD:-1,ex:'dens',ey:'forest'}};
+const cfg=()=>exMode==='islands'?{cols:ICOLS,items:ISLROWS,key:i=>i.name,log:['area','pop'],col:i=>ISC(i.name)}:exMode==='regions'?{cols:COLS,items:RIDS.map(id=>R[id]),key:r=>r.id,log:['pop','gdp','dens'],col:r=>N2COL[r.nuts2]}:exMode==='munis'?{cols:MCOLS,items:DATA.munis,key:m=>String(m.i),log:['pop','area','dens'],col:m=>N2COL[R[m.nuts].nuts2]}:{cols:CCOLS,items:CITYROWS,key:c=>c.name,log:['pop','p11','p91','dAth'],col:c=>N2COL[R[c.nuts].nuts2]};
+let selCity=null;
+function explorer(){const C=cfg(),st=ST[exMode];const num=C.cols.filter(c=>c[3]);
+ modal(`<h2>Explorer</h2><div style="display:flex;gap:6px;margin:6px 0 4px"><button class="btn ${exMode==='regions'?'on':''}" id="mR">52 regional units</button><button class="btn ${exMode==='munis'?'on':''}" id="mM">${DATA.munis.length} municipalities</button><button class="btn ${exMode==='cities'?'on':''}" id="mC">${CITYROWS.length} cities</button><button class="btn ${exMode==='islands'?'on':''}" id="mI">${ISLROWS.length} islands</button></div>
+ <div class="sub">${exMode==='islands'?'Islands with a known area or population (Wikidata; the 50 largest checked against Wikipedia).':exMode==='regions'?'Eurostat 2021–22 by NUTS3 unit.':exMode==='munis'?'Census 2021 (ELSTAT), land cover from Sentinel-2 tiles.':'Census 2021, 2011 and 1991 populations (ELSTAT, via Wikipedia).'} Tap a row or dot to show it on the map.</div>
+ <div style="display:flex;gap:8px;align-items:center;margin:10px 0;flex-wrap:wrap">X <select id="sx">${num.map(c=>`<option value="${c[0]}" ${c[0]===st.ex?'selected':''}>${c[1]}</option>`).join('')}</select> Y <select id="sy">${num.map(c=>`<option value="${c[0]}" ${c[0]===st.ey?'selected':''}>${c[1]}</option>`).join('')}</select></div>
+ <canvas id="sc" style="width:100%;height:260px;background:#151d29;border-radius:10px;border:1px solid #2c374a"></canvas>
+ <div class="tw" style="margin-top:10px"><table><thead><tr>${C.cols.map(c=>`<th data-k="${c[0]}">${c[1]}${st.sortK===c[0]?(st.sortD<0?' ▾':' ▴'):''}</th>`).join('')}</tr></thead><tbody>${rows()}</tbody></table></div>`);
+ document.getElementById('mR').onclick=()=>{exMode='regions';explorer();};document.getElementById('mC').onclick=()=>{exMode='cities';explorer();};document.getElementById('mM').onclick=()=>{exMode='munis';explorer();};document.getElementById('mI').onclick=()=>{exMode='islands';explorer();};
+ document.getElementById('sx').onchange=e=>{st.ex=e.target.value;scatter();};document.getElementById('sy').onchange=e=>{st.ey=e.target.value;scatter();};
+ document.querySelectorAll('th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(st.sortK===k)st.sortD*=-1;else{st.sortK=k;st.sortD=-1;}explorer();});
+ document.querySelectorAll('tbody tr').forEach(tr=>tr.onclick=()=>pick(tr.dataset.id,true));
+ scatter();}
+function pick(id,go){if(exMode==='islands'){const i=ISLROWS.find(x=>x.name===id);if(go&&i){closeModal();goPlace(i.x,i.y,i.cell,(i.area||0)>300?3:7);}return;}if(exMode==='munis'){selMuni=+id;if(go){closeModal();focusMuni(+id);const c=land.find(c=>c.mu===+id);if(c){sel=c;showTile(c);}}return;}if(exMode==='regions'){if(go)focusRegion(id);else{selRegion=id;}}else{const c=CITYROWS.find(c=>c.name===id);selCity=c;if(go)focusCity(c);}}
+function focusCity(c){closeModal();selRegion=null;sel=c.cell;flyTo(c.cell.x,c.cell.y,K0*7,()=>{});showTile(c.cell);}
+function rows(){const C=cfg(),st=ST[exMode];const c=C.cols.find(x=>x[0]===st.sortK);const it=C.items.slice().sort((a,b)=>{const va=c[2](a),vb=c[2](b);return (va>vb?1:va<vb?-1:0)*st.sortD;});
+ return it.map(o=>`<tr data-id="${C.key(o)}">${C.cols.map(c=>{const v=c[2](o);return `<td>${c[3]?c[3](v):(String(v).length>24?String(v).slice(0,23)+'…':v)}</td>`;}).join('')}</tr>`).join('');}
+let scPts=[];
+function scatter(){const sc=document.getElementById('sc');const w=sc.clientWidth,h=sc.clientHeight;sc.width=w*DPR;sc.height=h*DPR;const g=sc.getContext('2d');g.setTransform(DPR,0,0,DPR,0,0);
+ const C=cfg(),st=ST[exMode];const cx=C.cols.find(c=>c[0]===st.ex),cy=C.cols.find(c=>c[0]===st.ey);const its=C.items.filter(o=>cx[2](o)!==0||!C.log.includes(st.ex));
+ const xs=its.map(o=>cx[2](o)),ys=its.map(o=>cy[2](o));
+ const lx=C.log.includes(st.ex),ly=C.log.includes(st.ey);const tx=v=>lx?Math.log10(Math.max(v,1)):v,ty=v=>ly?Math.log10(Math.max(v,1)):v;
+ const x0=Math.min(...xs.map(tx)),x1=Math.max(...xs.map(tx)),y0=Math.min(...ys.map(ty)),y1=Math.max(...ys.map(ty));
+ const P=34;const X=v=>P+(tx(v)-x0)/(x1-x0||1)*(w-P-12),Y=v=>h-P-(ty(v)-y0)/(y1-y0||1)*(h-P-14);
+ g.strokeStyle='#2c374a';g.beginPath();g.moveTo(P,8);g.lineTo(P,h-P);g.lineTo(w-8,h-P);g.stroke();
+ if(st.ey==='chg'){const yz=Y(0);g.setLineDash([4,4]);g.beginPath();g.moveTo(P,yz);g.lineTo(w-8,yz);g.stroke();g.setLineDash([]);}
+ g.fillStyle='#a99f88';g.font='11px Georgia';g.textAlign='right';g.fillText(cx[1]+(lx?' (log)':''),w-10,h-10);g.save();g.translate(12,10);g.rotate(Math.PI/2);g.textAlign='left';g.fillText(cy[1]+(ly?' (log)':''),0,0);g.restore();
+ g.textAlign='left';g.fillText(cx[3](Math.min(...xs)),P,h-P+14);g.textAlign='right';g.fillText(cx[3](Math.max(...xs)),w-10,h-P+14);
+ const cur=exMode==='regions'?selRegion:exMode==='munis'?String(selMuni):(selCity&&selCity.name);
+ scPts=[];its.forEach((o,i)=>{const px=X(xs[i]),py=Y(ys[i]),id=C.key(o);scPts.push([px,py,id]);g.beginPath();g.arc(px,py,id===cur?7:(exMode==='cities'?3.5:5),0,7);g.fillStyle=C.col(o);g.fill();if(id===cur){g.strokeStyle='#fff';g.lineWidth=2;g.stroke();g.fillStyle='#fff';g.textAlign=px>w*.6?'right':'left';g.fillText(String(o.el||o.name).slice(0,30),px+(px>w*.6?-9:9),py+4);}});
+ sc.onclick=e=>{const b=sc.getBoundingClientRect();const mx=e.clientX-b.left,my=e.clientY-b.top;let best=null,bd=400;for(const [x,y,id] of scPts){const d=(x-mx)**2+(y-my)**2;if(d<bd){bd=d;best=id;}}if(best){pick(best,false);scatter();draw();document.querySelectorAll('tbody tr').forEach(tr=>tr.classList.toggle('sel',tr.dataset.id===best));}};}
+function focusRegion(id){selRegion=id;closeModal();const hs=land.filter(c=>c.nuts===id);const xs=hs.map(c=>c.x),ys=hs.map(c=>c.y);flyTo((Math.min(...xs)+Math.max(...xs))/2,(Math.min(...ys)+Math.max(...ys))/2,Math.min(K0*8,Math.min(VW/(Math.max(...xs)-Math.min(...xs)+60),VH/(Math.max(...ys)-Math.min(...ys)+80))),()=>{});
+ const r=R[id];info.innerHTML=`<button class="x" onclick="this.parentNode.style.display='none'">×</button><h2>${r.name}</h2><div class="sub">${r.n2name}</div><div class="kv" style="margin-top:6px"><span>Population</span><span>${fmt(r.pop)}</span><span>GDP / person</span><span>€${fmt(r.gdppc)}</span></div><div style="margin-top:8px"><button class="btn" id="rgb2">📍 Region details</button></div>`;info.style.display='block';document.getElementById('rgb2').onclick=()=>regionView(id);}
+document.getElementById('bExp').onclick=explorer;
+// ---------- fly / tour ----------
+let flying=null;
+function flyTo(x,y,k,done){const s={x:cam.x,y:cam.y,k:cam.k},t0=performance.now(),D=1600;flying={};const f=flying;
+ (function step(t){if(flying!==f)return;let u=Math.min(1,(t-t0)/D);u=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;const lk=Math.log(s.k)+(Math.log(k)-Math.log(s.k))*u;cam.k=Math.exp(lk);cam.x=s.x+(x-s.x)*u;cam.y=s.y+(y-s.y)*u;moving=u<1;frame();if(u<1)requestAnimationFrame(step);else{flying=null;moving=false;render();done&&done();}})(t0);}
+let touring=null;
+function stopTour(){if(touring){clearTimeout(touring);touring=null;document.getElementById('cap').style.display='none';document.getElementById('bTour').classList.remove('on');}flying=null;}
+function tour(){if(touring){stopTour();return;}hideInfo();closeModal();document.getElementById('bTour').classList.add('on');
+ const att=RIDS.filter(k=>R[k].nuts2==='EL30');const aPop=att.reduce((s,k)=>s+R[k].pop,0),aGdp=att.reduce((s,k)=>s+R[k].gdp,0);
+ const P=(lo,la)=>proj(lo,la);
+ const steps=[
+  [null,null,1,'terrain','Hellas, as a Civilization map','Every tile is ~79 km² of real Greece: real elevation, real people, real money'],
+  [23.73,37.98,6,'pop','Athens — the capital',`Attica: ${pct(aPop/NAT.pop)} of the population, ${pct(aGdp/NAT.gdp)} of the gold`],
+  [23.73,37.97,9,'terrain','The Acropolis','A UNESCO wonder since 1987 — one of '+nW+' wonders on this map'],
+  [22.35,40.08,6,'elev','Mount Olympus','Highest peak, 2,918 m — '+pct(land.filter(c=>c.t!=='plains'&&c.t!=='hills').length/land.length)+' of tiles are highland or mountain'],
+  [22.94,40.64,5,'J','Thessaloniki','Second city: '+fmt(R.EL522.pop)+' people in its regional unit'],
+  [22.2,39.5,4,'A','The Thessalian plain',`${pct(R.EL611.share.A)} of workers in Karditsa–Trikala farm`],
+  [21.75,40.4,5,'energy','The lignite heart','West Macedonia’s coal plants once powered the grid'],
+  [25.4,37.0,3.2,'G-I','The Cyclades',`${pct(R.EL422.share['G-I'])} of island workers are in trade, transport & tourism`],
+  [25.4,36.4,7,'disaster','Santorini caldera','The volcano that shaped the Aegean'],
+  [24.9,35.25,3.2,'regions','Crete','Home of the newest wonder: the Minoan palaces (UNESCO 2025)'],
+  [21.73,38.25,6,'univ','Patras','Gateway to the West and a university city'],
+  [22.5,38.3,2.2,'quakes','A restless land',DATA.quakes.length.toLocaleString()+' earthquakes of magnitude 4+ since 1998'],
+  [22.4,37.5,3.5,'history','Layers of history','Ancient cities, castles and monasteries from Wikidata'],
+  [null,null,1,'terrain','Explore it yourself','Tap any tile, city banner, lens or advisor'],
+ ];
+ const LID={pop:'pop',terrain:'terrain',elev:'elev',J:'J',A:'A',energy:'energy','G-I':'G-I',disaster:'disaster',regions:'regions',univ:'science',quakes:'quakes',history:'history'};
+ let i=0;const cap=document.getElementById('cap');
+ const next=()=>{if(i>=steps.length){stopTour();setLens(LENS[0]);return;}const [lo,la,z,l,t,sub]=steps[i++];
+  const L=LENS.find(L=>L.id===LID[l])||LENS[0];setLens(L);
+  cap.innerHTML=`${t}<small>${sub}</small>`;cap.style.display='block';
+  let x,y;if(lo===null){fit();x=cam.x;y=cam.y;cam.x=x;}else{[x,y]=P(lo,la);}
+  flyTo(x,y,K0*z,()=>{touring=setTimeout(next,2600);});};
+ const sx=cam.x,sy=cam.y,sk=cam.k;fit();const fx=cam.x,fy=cam.y;cam.x=sx;cam.y=sy;cam.k=sk;
+ touring=1;next();}
+document.getElementById('bTour').onclick=tour;
+function goPlace(x,y,cell,z){selRegion=null;selMuni=null;sel=cell||null;flyTo(x,y,K0*z,()=>{});if(cell)showTile(cell);else hideInfo();}
+const IDX=[];
+const nrm=t=>(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+DATA.cities.forEach(c=>IDX.push({n:c.name,k:'🏙 City',sub:c.pop?c.pop.toLocaleString()+' people':'',fly:()=>goPlace(c.cell.x,c.cell.y,c.cell,7)}));
+DATA.towns.forEach(t=>IDX.push({n:t.name,el:t.el,k:'🏘 Town',sub:t.pop.toLocaleString()+' people',fly:()=>goPlace(t.x,t.y,t.cell,9)}));
+DATA.islands.forEach(i=>IDX.push({n:i.name,el:i.el,k:'🏝 Island',sub:i.area?i.area+' km²':'',fly:()=>goPlace(i.x,i.y,i.cell,(i.area||0)>300?3:8)}));
+DATA.munis.forEach((m,mi)=>IDX.push({n:m.name,el:m.el,k:'🏛 Municipality',sub:m.pop.toLocaleString()+' people',fly:()=>{focusMuni(mi);const c=land.find(c=>c.mu===mi);if(c){sel=c;showTile(c);}}}));
+DATA.pois.forEach(p=>IDX.push({n:p.name,k:poiIcon(p)+' '+({wonder:'Wonder',natural:'Nature',univ:'University',energy:'Energy',mine:'Mine',port:'Port',airport:'Airport',resource:'Product',disaster:'Disaster',...XK}[p.kind]),el:p.el||'',sub:p.kind==='plant'?p.sub+' · '+p.mw+' MW':p.pdo||'',fly:()=>goPlace(p.cell.x,p.cell.y,p.cell,7)}));
+DATA.cities.concat(DATA.towns).forEach(c=>{if(c.ancient)IDX.push({n:c.ancient,k:'⚱️ Ancient name',sub:'today '+c.name,fly:()=>goPlace(c.cell?c.cell.x:c.x,c.cell?c.cell.y:c.y,c.cell,8)});});
+IDX.forEach(o=>o.s=nrm(o.n+' '+(o.el||'')));
+document.getElementById('bFind').onclick=()=>{modal(`<h2>Find a place</h2><input id="q" placeholder="City, island, village, municipality… (English or Ελληνικά)" style="width:100%;font:16px Georgia;padding:10px 12px;border-radius:10px;border:1px solid #b8913a;background:#1b2433;color:#f3ead2;margin:8px 0" autocomplete="off"><div id="qr"></div>`);
+ const q=document.getElementById('q'),qr=document.getElementById('qr');setTimeout(()=>q.focus(),50);
+ const run=()=>{const v=nrm(q.value.trim());if(v.length<2){qr.innerHTML='<div class="sub">Type at least 2 letters. '+IDX.length.toLocaleString()+' places to search.</div>';return;}
+  const res=IDX.filter(o=>o.s.includes(v)).sort((a,b)=>(a.s.startsWith(v)?0:1)-(b.s.startsWith(v)?0:1)).slice(0,40);
+  qr.innerHTML=res.length?res.map((o,i)=>`<div class="lp" data-i="${i}" style="margin:6px 0">${o.k} · <b>${o.n}</b>${o.el?' <span class="sub">'+o.el+'</span>':''}<small>${o.sub}</small></div>`).join(''):'<div class="sub">Nothing found.</div>';
+  qr.querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>{closeModal();res[+el.dataset.i].fly();});};
+ q.oninput=run;run();};
+// ---------- help / sources ----------
+document.getElementById('bHelp').onclick=()=>modal(`<h2>About Hellas Civ</h2><div class="t" style="font-size:14px;line-height:1.5">
+Greece rebuilt as a Civilization-style map from public data, reconciled onto one grid of ${land.length} hexagonal land tiles (each ≈10 km across, ≈79 km²).<br><br>
+<b>How data becomes Civ:</b> gold yield is GDP; food follows terrain, coasts and how many people farm in that regional unit; production follows hills, industry jobs, mines and power plants; science comes from universities; culture from UNESCO wonders and natural wonders. A city's <b>districts</b> are its regional unit's real industry specialisations (location quotient ≥ 1.15), and its <b>citizens</b> are the real workforce mix.<br><br>
+<b>Selection rules</b><ul class="src">${Object.entries(DATA.rules).map(([k,v])=>`<li>${v}</li>`).join('')}</ul>
+<b>Sources</b><ul class="src">
+<li>Population, GDP: Eurostat nama_10r_3popgdp and nama_10r_3gdp (2022, NUTS3)</li>
+<li>Employment by sector: Eurostat nama_10r_3empers (2021, NUTS3)</li>
+<li>Land cover: Esri / Impact Observatory / Microsoft Sentinel-2 10 m land cover (CC BY 4.0), sampled ~3 times per tile along each row of tiles</li><li>Municipalities: ELSTAT 2021 census population, area and type (via the greek-ota dataset); boundaries from geoBoundaries (2011 Kallikratis, 325 shapes; the 2019 splits of Corfu, Kefalonia, Lesvos and Samos are merged)</li><li>Elevation: Copernicus GLO-90 DEM via the Open-Meteo elevation API, sampled at every tile centre</li>
+<li>City populations 1991–2021: ELSTAT censuses, via Wikipedia’s List of cities in Greece; urban-area estimates: Natural Earth</li><li>City coordinates: GeoNames (via the cities.json dataset)</li><li>Islands: Wikidata (names, area, population; areas of the 50 largest checked against Wikipedia’s List of islands of Greece), placed on Natural Earth island shapes</li><li>Towns and villages over 1,500 people: Wikidata (population years vary by place)</li><li>Coastline, rivers, lakes: Natural Earth 1:10m</li>
+<li>Regional boundaries: Eurostat GISCO NUTS 2021 (via eurostat/Nuts2json)</li>
+<li>Median age and people aged 65+: Eurostat demo_r_pjanind3 (2023, NUTS3). Unemployment, university degrees, household income and tourist nights: Eurostat regional tables (latest year, 2022–2023, NUTS2)</li>
+<li>Climate: ERA5 reanalysis via the Open-Meteo archive API, 2023–24 averages at 116 points, spread to tiles and corrected for height (−0.65 °C per 100 m)</li>
+<li>Earthquakes: EMSC catalogue (seismicportal.eu), magnitude 4+, 1998 to Nov 2026, within 40 km of Greek land</li>
+<li>Roads, railways and ferry lines: Natural Earth 1:10m (main routes only)</li>
+<li>Archaeological sites, castles, museums, monasteries, cathedrals, hospitals, ancient cities and Natura 2000 areas: Wikidata (CC0). Only places with enough Wikipedia articles are shown, so smaller ones are missing</li>
+<li>Power plants: WRI Global Power Plant Database (2021, CC BY 4.0) — big plants only; many small wind and solar parks are missing</li>
+<li>Blue Flag beaches: 2024 list of 625 Greek beaches (Blue Flag / EEPF, via travel.gr)</li>
+<li>PDO / PGI products: Ministry of Rural Development and Food list (2014), placed by hand at their home area</li>
+<li>Wonders, parks, peaks, universities, plants, ports, airports, products and disasters: public lists placed by hand (UNESCO, national registries), positions approximate to one tile</li></ul>
+<span class="sub">People per tile come from each municipality's 2021 census total, split by area. GDP per tile is each regional unit's GDP split by those people, so it is an estimate; regional totals are exact. Land cover is sampled about 3 times per tile, so small tiles are approximate. Mount Athos is counted with Chalkidiki, as Eurostat does.</span></div>`);
+// ---------- boot ----------
+function boot(){resize();fit();K0=cam.k;setLens(LENS[0]);}
+addEventListener('resize',()=>{const k=cam.k/K0;resize();const x=cam.x,y=cam.y;fit();K0=cam.k;cam.k=K0*k;cam.x=x;cam.y=y;draw();});
+boot();
+window.__hc={goPlace,IDX,cityView,explorer,advisors,setLens,LENS,cam,draw,render,regionView,flyTo,proj,getK0:()=>K0,showTile,land,DATA};
+})();
+</script>
+</body>
+</html>
